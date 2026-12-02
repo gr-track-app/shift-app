@@ -482,10 +482,11 @@ async function shareScheduleAsImage() {
     const file = new File([blob], `shift_${currentShift}.png`, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({
+                await navigator.share({
           files: [file],
-          title: `${currentShift}直 早出表`
+          title: `${currentShift}直 早出表、確認お願いします。`
         });
+
       } catch (err) {
         if (err.name !== "AbortError") alert("共有に失敗しました。");
       }
