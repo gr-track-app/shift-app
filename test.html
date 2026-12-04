@@ -560,12 +560,13 @@ function renderMemberList() {
   list.innerHTML = "";
   data.members.forEach(name => {
     const row = document.createElement("div");
-    row.className = "list-row";
+    row.className = "member-row";
     const span = document.createElement("span");
+    span.className = "member-name";
     span.textContent = name;
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "del-btn";
+    delBtn.className = "delete-btn";
     delBtn.textContent = "削除";
     delBtn.onclick = () => deleteMember(name);
     row.appendChild(span);
@@ -647,18 +648,18 @@ function renderHolidayArea() {
   data.members.forEach(name => {
     if (!data.holidays[name]) data.holidays[name] = {};
     const row = document.createElement("div");
-    row.className = "list-row";
+    row.className = "member-row";
     const label = document.createElement("span");
+    label.className = "member-name";
     label.textContent = name;
     const daysBox = document.createElement("div");
-    daysBox.className = "day-checks";
+    daysBox.className = "member-actions";
     DAYS.forEach(d => {
       const btn = document.createElement("button");
       btn.type = "button";
       const curType = getAbsenceType(data.holidays[name][d]);
       btn.className = "status-chip-btn" + (curType ? ` type-${curType}` : "");
       btn.textContent = curType === "nenkyu" ? "年" : curType === "tokkyu" ? "特" : curType === "kyouiku" ? "教" : d;
-
       btn.onclick = async () => {
         const prev = getAbsenceType(data.holidays[name][d]);
         const order = ["", "nenkyu", "tokkyu", "kyouiku"];
@@ -687,7 +688,9 @@ function renderEducationPanel() {
   const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
   area.innerHTML = "";
   const form = document.createElement("div");
-  form.className = "edu-form";
+  form.className = "edu-grid";
+  const row1 = document.createElement("div");
+  row1.className = "edu-row";
   const daySel = document.createElement("select");
   DAYS.forEach(d => {
     const o = document.createElement("option");
@@ -702,6 +705,10 @@ function renderEducationPanel() {
     o.textContent = p;
     posSel.appendChild(o);
   });
+  row1.append(daySel, posSel);
+
+  const row2 = document.createElement("div");
+  row2.className = "edu-row";
   const memSel = document.createElement("select");
   data.members.forEach(m => {
     const o = document.createElement("option");
@@ -716,6 +723,13 @@ function renderEducationPanel() {
     o.textContent = m;
     trainerSel.appendChild(o);
   });
+  const labelSpan = document.createElement("span");
+  labelSpan.style.fontSize = "12px";
+  labelSpan.style.color = "#aaa";
+  labelSpan.style.whiteSpace = "nowrap";
+  labelSpan.textContent = "に教育する人→";
+  row2.append(memSel, labelSpan, trainerSel);
+
   const applyBtn = document.createElement("button");
   applyBtn.type = "button";
   applyBtn.className = "primary-btn";
@@ -732,20 +746,15 @@ function renderEducationPanel() {
     renderBoard();
     await saveCloudData();
   };
-  const labelSpan = document.createElement("span");
-  labelSpan.style.fontSize = "12px";
-  labelSpan.style.color = "#aaa";
-  labelSpan.style.alignSelf = "center";
-  labelSpan.textContent = "に教育する人→";
-  form.append(daySel, posSel, memSel, labelSpan, trainerSel, applyBtn);
+  form.append(row1, row2, applyBtn);
   area.appendChild(form);
   (data.education || []).forEach((item, idx) => {
     const row = document.createElement("div");
-    row.className = "list-row";
-    row.innerHTML = `<span>${item.day}曜 ${item.pos}：<b>${item.member}</b> (指導:${item.trainer || "-"})</span>`;
+    row.className = "member-row";
+    row.innerHTML = `<span class="member-name">${item.day}曜 ${item.pos}：<b>${item.member}</b> (指導:${item.trainer || "-"})</span>`;
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "del-btn";
+    delBtn.className = "delete-btn";
     delBtn.textContent = "削除";
     delBtn.onclick = async () => {
       data.education.splice(idx, 1);
@@ -765,14 +774,15 @@ function renderSkillArea() {
   data.members.forEach(name => {
     if (!data.skills[name]) data.skills[name] = {};
     const row = document.createElement("div");
-    row.className = "list-row";
+    row.className = "member-row";
     const span = document.createElement("span");
+    span.className = "member-name";
     span.textContent = name;
     const checks = document.createElement("div");
-    checks.className = "skill-checks";
+    checks.className = "member-actions";
     positions.forEach(p => {
       const label = document.createElement("label");
-      label.className = "chk-label";
+      label.className = "skill-check-label";
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = !!data.skills[name][p];
