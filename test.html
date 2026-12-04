@@ -851,7 +851,8 @@ async function shareBoardAsImage() {
   ctx.fillText(`${currentShift}直 早出表`, 86, 46);
 
   const startY = headerH;
-  const colW =;
+    const colW = new Array(80, 125, 125, 125, 125, 125);
+
   const headers = ["配置", ...DAYS];
   let cx = 12;
   headers.forEach((h, i) => {
