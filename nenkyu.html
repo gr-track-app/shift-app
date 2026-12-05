@@ -368,7 +368,8 @@ function renderSetupList() {
     const stat = getMemberStat(name);
     return `
       <div class="setup-row">
-        <span class="setup-name">${name}</span>
+             <span class="setup-name name-with-role">${getRoleBadgeHTML(name)}${name}</span>
+
         <div class="setup-inputs">
           <label class="setup-field">残<input type="number" step="0.5" min="0" id="set_rem_${idx}" class="num-input" value="${stat.remain}"></label>
           <label class="setup-field">カット0<input type="number" step="0.5" min="0" id="set_cut_${idx}" class="num-input" value="${stat.cutZeroLeft}"></label>
