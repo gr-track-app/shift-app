@@ -433,7 +433,8 @@ function renderList() {
     return `
       <div class="member-row">
         <div class="row-top">
-          <span class="member-name">${name}</span>
+                 <span class="name-with-role">${getRoleBadgeHTML(name)}<span class="member-name">${name}</span></span>
+
           ${getStatusBadge(stat.cutZeroLeft)}
         </div>
         <div class="controls-row">
