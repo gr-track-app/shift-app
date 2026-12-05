@@ -1048,7 +1048,9 @@ function renderEducationPanel() {
   const positions = POSITIONS_BY_SHIFT[currentShift];
   let dayOpts = DAYS.map(d => `<option value="${d}">${d}曜</option>`).join("");
   let posOpts = positions.map(p => `<option value="${p}">${p}</option>`).join("");
-  let memberOpts = sData.members.map(m => `<option value="${m}">${m}</option>`).join("");
+  const assignableMembers = sData.members.filter(m => getMemberRole(sData, m) !== "組長");
+let memberOpts = assignableMembers.map(m => `<option value="${m}">${m}</option>`).join("");
+
 
   let html = `
     <div class="edu-card" style="flex-direction: column; align-items: stretch; gap: 8px;">
@@ -1079,7 +1081,8 @@ function renderEducationPanel() {
     html += entries.map(item => {
       const currentTrainer = sData.dailyEducation[item.key] || "";
       let options = `<option value="">-- 教育なし --</option>`;
-      sData.members.forEach(m => {
+      assignableMembers.forEach(m => {
+
         if (m !== item.trainee) {
           const selected = m === currentTrainer ? "selected" : "";
           options += `<option value="${m}" ${selected}>${m}</option>`;
