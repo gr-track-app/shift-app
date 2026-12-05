@@ -782,7 +782,9 @@ function refreshAllViews() {
 
 function addMember() {
   const input = document.getElementById("memberInput");
+  const roleInput = document.getElementById("memberRoleInput");
   const name = input.value.trim();
+  const role = roleInput ? roleInput.value : "一般";
   if (!name) return;
 
   const existsIn1 = appData.shifts["1"].members.includes(name);
@@ -802,6 +804,7 @@ function addMember() {
         avgCount = Math.round(total / sData.members.length);
       }
       sData.members.push(name);
+      sData.roles[name] = role;
       normalizeShiftData(shiftKey);
       sData.count[name] = avgCount;
     }
@@ -812,12 +815,24 @@ function addMember() {
   refreshAllViews();
 }
 
+function changeMemberRole(name, newRole) {
+  ["1", "2"].forEach(shiftKey => {
+    const sData = appData.shifts[shiftKey];
+    if (!sData.roles) sData.roles = {};
+    sData.roles[name] = newRole;
+    normalizeShiftData(shiftKey);
+  });
+  saveAppData();
+  refreshAllViews();
+}
+
 function deleteMember(name) {
   if (!confirm(`「${name}」を1直・2直の両方から削除しますか？`)) return;
 
   ["1", "2"].forEach(shiftKey => {
     const sData = appData.shifts[shiftKey];
     sData.members = sData.members.filter(m => m !== name);
+    delete sData.roles[name];
     delete sData.skills[name];
     delete sData.holidays[name];
     delete sData.savedHolidays[name];
@@ -829,7 +844,6 @@ function deleteMember(name) {
   refreshAllViews();
 }
 
-
 function renderMemberList() {
   const container = document.getElementById("memberList");
   const sData = appData.shifts[currentShift];
@@ -839,13 +853,27 @@ function renderMemberList() {
     return;
   }
 
-  container.innerHTML = sData.members.map(m => `
-    <div class="list-item">
-      <span class="item-name">${m}</span>
-      <button type="button" class="del-btn" onclick="deleteMember('${m}')">削除</button>
-    </div>
-  `).join("");
+  container.innerHTML = sData.members.map(m => {
+    const currentRole = getMemberRole(sData, m);
+    const roleCls = ROLE_CLASS_MAP[currentRole] || "role-ippan";
+    const roleOpts = ROLE_ORDER.map(r =>
+      `<option value="${r}" ${r === currentRole ? "selected" : ""}>${r}</option>`
+    ).join("");
+
+    return `
+      <div class="list-item">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <select class="role-select ${roleCls}" onchange="changeMemberRole('${m}', this.value)">
+            ${roleOpts}
+          </select>
+          <span class="item-name">${m}</span>
+        </div>
+        <button type="button" class="del-btn" onclick="deleteMember('${m}')">削除</button>
+      </div>
+    `;
+  }).join("");
 }
+
 
 function renderSkillArea() {
   const container = document.getElementById("skillArea");
