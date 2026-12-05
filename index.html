@@ -738,21 +738,27 @@ function addMember() {
   const name = input.value.trim();
   if (!name) return;
 
-  const sData = appData.shifts[currentShift];
-  if (sData.members.includes(name)) {
-    alert("同じ名前のメンバーが既に登録されています。");
+  const existsIn1 = appData.shifts["1"].members.includes(name);
+  const existsIn2 = appData.shifts["2"].members.includes(name);
+
+  if (existsIn1 && existsIn2) {
+    alert("同じ名前のメンバーが1直・2直の両方に既に登録されています。");
     return;
   }
 
-  let avgCount = 0;
-  if (sData.members.length > 0) {
-    const total = sData.members.reduce((sum, m) => sum + (sData.count[m] || 0), 0);
-    avgCount = Math.round(total / sData.members.length);
-  }
-
-  sData.members.push(name);
-  normalizeCurrentShiftData();
-  sData.count[name] = avgCount;
+  ["1", "2"].forEach(shiftKey => {
+    const sData = appData.shifts[shiftKey];
+    if (!sData.members.includes(name)) {
+      let avgCount = 0;
+      if (sData.members.length > 0) {
+        const total = sData.members.reduce((sum, m) => sum + (sData.count[m] || 0), 0);
+        avgCount = Math.round(total / sData.members.length);
+      }
+      sData.members.push(name);
+      normalizeShiftData(shiftKey);
+      sData.count[name] = avgCount;
+    }
+  });
 
   saveAppData();
   input.value = "";
@@ -760,16 +766,22 @@ function addMember() {
 }
 
 function deleteMember(name) {
-  if (!confirm(`「${name}」を削除しますか？`)) return;
-  const sData = appData.shifts[currentShift];
-  sData.members = sData.members.filter(m => m !== name);
-  delete sData.skills[name];
-  delete sData.holidays[name];
-  delete sData.count[name];
-  delete sData.posCount[name];
+  if (!confirm(`「${name}」を1直・2直の両方から削除しますか？`)) return;
+
+  ["1", "2"].forEach(shiftKey => {
+    const sData = appData.shifts[shiftKey];
+    sData.members = sData.members.filter(m => m !== name);
+    delete sData.skills[name];
+    delete sData.holidays[name];
+    delete sData.savedHolidays[name];
+    delete sData.count[name];
+    delete sData.posCount[name];
+  });
+
   saveAppData();
   refreshAllViews();
 }
+
 
 function renderMemberList() {
   const container = document.getElementById("memberList");
