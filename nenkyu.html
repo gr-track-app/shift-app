@@ -9,221 +9,342 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Yu Gothic", sans-serif;
     }
     body {
-      background: #09090b;
+      background-color: #0b0b0d;
       color: #ffffff;
       padding: 12px;
-      padding-bottom: 40px;
     }
-    .container { max-width: 600px; margin: 0 auto; }
-    .title-row {
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .header {
+      background: linear-gradient(145deg, #18181c, #101013);
+      border: 1px solid #2a2a30;
+      border-top: 4px solid #e60012;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .header-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
-      border-bottom: 2px solid #e60012;
-      padding-bottom: 8px;
-      gap: 6px;
+      margin-bottom: 10px;
     }
-    .title-left { display: flex; align-items: center; gap: 6px; }
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     .gr-badge {
       background: #e60012;
       color: #fff;
       font-weight: 900;
       font-style: italic;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 4px;
-      font-size: 13px;
+      font-size: 15px;
     }
-    h1 { font-size: 17px; font-weight: 900; white-space: nowrap; }
-    .top-btns { display: flex; gap: 6px; }
-    .nav-pill {
+    h1 {
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .back-btn {
       background: #222226;
       color: #fff;
       text-decoration: none;
-      padding: 6px 9px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: bold;
-      border: 1px solid #444;
-      white-space: nowrap;
-    }
-    .nav-pill.active-set {
-      background: #e60012;
-      border-color: #e60012;
-    }
-    .month-banner {
-      background: #16161a;
-      border-left: 4px solid #e60012;
-      padding: 8px 10px;
+      padding: 6px 10px;
       border-radius: 6px;
       font-size: 12px;
-      color: #ddd;
-      margin-bottom: 12px;
-      line-height: 1.4;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .sync-tag { font-size: 11px; color: #aaa; white-space: nowrap; }
-
-    .setup-panel {
-      background: #16161a;
-      border: 1px solid #e60012;
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 14px;
-    }
-    .setup-panel.hidden { display: none; }
-    .setup-title { font-size: 14px; font-weight: 800; margin-bottom: 4px; color: #fff; }
-    .setup-note { font-size: 11px; color: #aaa; margin-bottom: 10px; }
-    .setup-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 7px 0;
-      border-bottom: 1px solid #26262c;
-      gap: 6px;
-    }
-    .setup-name { font-size: 14px; font-weight: bold; flex: 1; }
-    .setup-inputs { display: flex; align-items: center; gap: 6px; }
-    .setup-field { display: flex; align-items: center; gap: 3px; font-size: 11px; color: #bbb; }
-    .num-input {
-      width: 52px;
-      background: #09090b;
-      color: #fff;
-      border: 1px solid #555;
-      border-radius: 5px;
-      padding: 5px 4px;
-      font-size: 14px;
       font-weight: bold;
-      text-align: center;
+      border: 1px solid #444;
     }
-    .save-setup-btn {
-      width: 100%;
-      margin-top: 10px;
-      padding: 10px;
-      background: #e60012;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 800;
-    }
-
-    .member-row {
-      background: #16161a;
-      border: 1px solid #2c2c32;
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-    }
-    .row-top {
+    .sync-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #242429;
-    }
-    .member-name { font-size: 17px; font-weight: 800; }
-    .status-badge {
-      padding: 2px 8px;
-      border-radius: 4px;
       font-size: 11px;
-      font-weight: 800;
+      color: #999;
+      margin-bottom: 10px;
     }
-    .status-ok { background: #123821; color: #4ade80; border: 1px solid #22c55e; }
-    .status-info { background: #1e293b; color: #60a5fa; border: 1px solid #3b82f6; }
-    .status-warn { background: #3b2608; color: #fbbf24; border: 1px solid #f59e0b; }
-    .status-danger { background: #3f0d12; color: #ff6b76; border: 1px solid #e60012; }
-
-    .controls-row {
+    .menu-row {
       display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
-    .stat-box {
-      background: #0d0d10;
-      border: 1px solid #26262c;
-      border-radius: 8px;
-      padding: 6px 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-    }
-    .ctrl-label { font-size: 11px; color: #999; margin-bottom: 3px; white-space: nowrap; }
-    .remain-val { font-size: 22px; font-weight: 900; color: #ffffff; line-height: 1.1; white-space: nowrap; }
-    .remain-unit { font-size: 12px; font-weight: bold; color: #aaa; margin-left: 2px; }
-    .ctrl-btns { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; }
-    .cnt-btn {
-      padding: 0 10px;
-      height: 30px;
-      border-radius: 6px;
-      border: 1px solid #444;
-      background: #242429;
+    .nav-btn {
+      background: #202026;
       color: #fff;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
       font-size: 13px;
       font-weight: bold;
+      cursor: pointer;
+    }
+    .nav-btn.active {
+      border-color: #e60012;
+      background: #2a1215;
+    }
+    .panel {
+      background: #141418;
+      border: 1px solid #2c2c34;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .panel.hidden {
+      display: none;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .panel-header h2 {
+      font-size: 15px;
+    }
+    .close-btn {
+      background: #2a2a30;
+      color: #ccc;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .note {
+      font-size: 11px;
+      color: #aaa;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 4px;
+      border-bottom: 1px solid #232329;
+    }
+    .init-input {
+      width: 68px;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #1c1c21;
+      color: #fff;
+      text-align: right;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .member-card {
+      background: #15151a;
+      border: 1px solid #2b2b33;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .member-name {
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .role-badge {
+      display: inline-block;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      border: 1px solid #444;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .role-kumicho { background: #423306; color: #facc15; border-color: #eab308; }
+    .role-tl { background: #102a4c; color: #60a5fa; border-color: #3b82f6; }
+    .role-ex { background: #172554; color: #93c5fd; border-color: #2563eb; }
+    .role-ippan { background: #27272a; color: #e4e4e7; border-color: #52525b; }
+    .name-with-role {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       white-space: nowrap;
     }
-    .cut-val { font-size: 22px; font-weight: 900; text-align: center; white-space: nowrap; line-height: 1.1; }
-    .cut-val.pending { color: #ff4d5a; }
-    .cut-val.done { color: #4ade80; }
+    .remain-badge {
+      background: #1e1e24;
+      border: 1px solid #444;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .remain-badge.low {
+      border-color: #e60012;
+      color: #ff6b76;
+    }
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 10px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+    .act-btn {
+      flex: 1;
+      padding: 8px 4px;
+      border-radius: 7px;
+      border: 1px solid #3a3a42;
+      background: #202026;
+      color: #fff;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .act-btn.minus {
+      border-color: #7f1d1d;
+      background: #2b1215;
+      color: #fca5a5;
+    }
+    .act-btn.plus {
+      border-color: #14532d;
+      background: #102a1c;
+      color: #86efac;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 4px;
+      border-bottom: 1px solid #232329;
+      font-size: 12px;
+    }
+    .del-log-btn {
+      background: #331518;
+      color: #ff7b85;
+      border: 1px solid #662228;
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
+
 <div class="container">
-  <div class="title-row">
-    <div class="title-left">
-      <span class="gr-badge">GR</span>
-      <h1>年休管理</h1>
+  <header class="header">
+    <div class="header-top">
+      <div class="title-area">
+        <span class="gr-badge">GR</span>
+        <h1>年休管理</h1>
+      </div>
+      <a href="index.html" class="back-btn">← 早出表へ戻る</a>
     </div>
-    <div class="top-btns">
-      <button type="button" id="toggleSetupBtn" class="nav-pill" onclick="toggleSetupPanel()">⚙️ 日数設定</button>
-      <a href="index.html" class="nav-pill">← 早出表</a>
+    <div class="sync-row">
+      <span>※1直・2直のメンバーと自動連動</span>
+      <span id="syncStatus">☁️ 読込中...</span>
     </div>
-  </div>
-
-  <div class="month-banner">
-    <div id="monthText"></div>
-    <span id="syncTag" class="sync-tag">☁️ 同期中...</span>
-  </div>
-
-  <section id="setupPanel" class="setup-panel hidden">
-    <div class="setup-title">⚙️ 個人別 初期日数設定</div>
-    <p class="setup-note">年明けの通知に合わせて、各自の「年休残数」と「カット0残」を入力して保存してください（0.5単位可）</p>
-    <div id="setupList"></div>
-    <button type="button" class="save-setup-btn" onclick="saveSetupValues()">この内容で保存する</button>
+    <div class="menu-row">
+      <button type="button" class="nav-btn" data-target="panel-init">⚙️ 初期日数設定</button>
+      <button type="button" class="nav-btn" data-target="panel-history">📜 取得履歴</button>
+    </div>
+  </header>
+  <section id="panel-init" class="panel hidden">
+    <div class="panel-header">
+      <h2>⚙️ 初期付与日数の設定</h2>
+      <button type="button" class="close-btn" onclick="closePanels()">閉じる</button>
+    </div>
+    <p class="note">各メンバーの年度当初の持ち日数（例: 20 や 10.5）を入力してください。入力すると自動保存されます。</p>
+    <div id="initList"></div>
   </section>
 
-  <main id="nenkyuList"></main>
+  <section id="panel-history" class="panel hidden">
+    <div class="panel-header">
+      <h2>📜 年休取得・調整履歴</h2>
+      <button type="button" class="close-btn" onclick="closePanels()">閉じる</button>
+    </div>
+    <p class="note">間違えて押した場合は「取消」を押すと日数が元に戻ります。</p>
+    <div id="historyList"></div>
+  </section>
+
+  <main id="memberCards"></main>
 </div>
+
 <script>
-const DB_BASE_URL = "https://" + "gr-track-app-default-rtdb.firebaseio.com";
-const SHIFT_STORAGE_KEY = "gr_track_manager_data_v1";
-const NENKYU_STORAGE_KEY = "gr_nenkyu_cut0_data_v1";
+const DB_BASE_URL = atob("aHR0cHM6Ly9nci10cmFjay1hcHAtZGVmYXVsdC1ydGRiLmZpcmViYXNlaW8uY29t");
+const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
+const ROLE_CLASS_MAP = {
+  "組長": "role-kumicho",
+  "TL": "role-tl",
+  "EX": "role-ex",
+  "一般": "role-ippan"
+};
 
 let allMembers = [];
-let nenkyuData = {};
-let isSaving = false;
-let pendingSave = false;
+let memberRolesMap = {};
+let nenkyuData = {
+  initialDays: {},
+  logs: []
+};
 
-function setSyncTag(text) {
-  const el = document.getElementById("syncTag");
-  if (el) el.textContent = text;
+function getRoleBadgeHTML(name) {
+  const role = memberRolesMap[name] || "一般";
+  const cls = ROLE_CLASS_MAP[role] || "role-ippan";
+  return `<span class="role-badge ${cls}">${role}</span>`;
+}
+
+function setSyncStatus(text, isError = false) {
+  const el = document.getElementById("syncStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? "#ff5252" : "#999";
+}
+
+function setupUI() {
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.target);
+      const isOpen = !target.classList.contains("hidden");
+      closePanels();
+      if (!isOpen) {
+        target.classList.remove("hidden");
+        btn.classList.add("active");
+      }
+    });
+  });
+}
+
+function closePanels() {
+  document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
 }
 
 async function loadData() {
-  setSyncTag("☁️ 読込中...");
+  setSyncStatus("☁️ 読込中...");
   try {
-    const shiftRes = await fetch(`${DB_BASE_URL}/shiftData.json?t=${Date.now()}`);
-    const cloudShift = await shiftRes.json();
-    const sourceShift = cloudShift?.shifts || JSON.parse(localStorage.getItem(SHIFT_STORAGE_KEY) || "{}")?.shifts || {};
+    const [shiftRes, nenkyuRes] = await Promise.all([
+      fetch(`${DB_BASE_URL}/shiftData.json`),
+      fetch(`${DB_BASE_URL}/nenkyuData.json`)
+    ]);
+
+    const shiftJson = shiftRes.ok ? await shiftRes.json() : null;
+    const nenkyuJson = nenkyuRes.ok ? await nenkyuRes.json() : null;
+
+    const sourceShift = shiftJson?.shifts || {};
+    memberRolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
 
     const list = [];
     const seen = new Set();
@@ -235,191 +356,166 @@ async function loadData() {
         }
       });
     });
-        allMembers = list.sort((a, b) => a.localeCompare(b, "ja"));
 
+    allMembers = list.sort((a, b) => {
+      const idxA = ROLE_ORDER.indexOf(memberRolesMap[a] || "一般");
+      const idxB = ROLE_ORDER.indexOf(memberRolesMap[b] || "一般");
+      const orderA = idxA === -1 ? 99 : idxA;
+      const orderB = idxB === -1 ? 99 : idxB;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.localeCompare(b, "ja");
+    });
 
-    const nenkyuRes = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
-    const cloudNenkyu = await nenkyuRes.json();
-    if (cloudNenkyu) {
-      nenkyuData = cloudNenkyu;
-      localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuData));
-      setSyncTag("☁️ 同期完了");
-    } else {
-      const localRaw = localStorage.getItem(NENKYU_STORAGE_KEY);
-      if (localRaw) {
-        nenkyuData = JSON.parse(localRaw);
-        await saveData();
-      } else {
-        setSyncTag("☁️ 同期完了");
-      }
+    if (nenkyuJson) {
+      nenkyuData.initialDays = nenkyuJson.initialDays || {};
+      nenkyuData.logs = Array.isArray(nenkyuJson.logs) ? nenkyuJson.logs : [];
     }
+
+    setSyncStatus("☁️ 同期完了");
   } catch (e) {
-    console.error("クラウド読込エラー:", e);
-    const localRaw = localStorage.getItem(NENKYU_STORAGE_KEY);
-    if (localRaw) nenkyuData = JSON.parse(localRaw);
-    setSyncTag("⚠️ オフライン");
+    console.error(e);
+    setSyncStatus("⚠️ 読込エラー", true);
   }
+  renderAll();
 }
 
-// 連打しても保存の順番が崩れないキュー保存処理
-async function saveData() {
-  localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuData));
-  if (isSaving) {
-    pendingSave = true;
-    return;
-  }
-  isSaving = true;
-  setSyncTag("☁️ 保存中...");
-
+async function saveNenkyuData() {
+  setSyncStatus("☁️ 保存中...");
   try {
-    do {
-      pendingSave = false;
-      const snapshot = JSON.stringify(nenkyuData);
-      await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: snapshot
-      });
-    } while (pendingSave);
-    setSyncTag("☁️ 同期完了");
+    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nenkyuData)
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    setSyncStatus("☁️ 保存完了");
   } catch (e) {
-    console.error("クラウド保存エラー:", e);
-    setSyncTag("⚠️ 保存失敗");
-  } finally {
-    isSaving = false;
+    console.error(e);
+    setSyncStatus("⚠️ 保存エラー", true);
   }
 }
 
-function getMemberStat(name) {
-  if (!nenkyuData[name]) {
-    nenkyuData[name] = { remain: 20, cutZeroLeft: 5 };
-  }
-  return nenkyuData[name];
-}
+function getMemberSummary(name) {
+  const init = Number(nenkyuData.initialDays[name] ?? 20);
+  let used = 0;
+  let added = 0;
 
-function toggleSetupPanel() {
-  const panel = document.getElementById("setupPanel");
-  const btn = document.getElementById("toggleSetupBtn");
-  const isHidden = panel.classList.contains("hidden");
-  if (isHidden) {
-    renderSetupList();
-    panel.classList.remove("hidden");
-    btn.classList.add("active-set");
-  } else {
-    panel.classList.add("hidden");
-    btn.classList.remove("active-set");
-  }
-}
-
-function renderSetupList() {
-  const container = document.getElementById("setupList");
-  if (allMembers.length === 0) {
-    container.innerHTML = `<p class="setup-note">メンバーが登録されていません</p>`;
-    return;
-  }
-  container.innerHTML = allMembers.map((name, idx) => {
-    const stat = getMemberStat(name);
-    return `
-      <div class="setup-row">
-        <span class="setup-name">${name}</span>
-        <div class="setup-inputs">
-          <label class="setup-field">残<input type="number" step="0.5" min="0" id="set_rem_${idx}" class="num-input" value="${stat.remain}"></label>
-          <label class="setup-field">カット0<input type="number" step="0.5" min="0" id="set_cut_${idx}" class="num-input" value="${stat.cutZeroLeft}"></label>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-async function saveSetupValues() {
-  allMembers.forEach((name, idx) => {
-    const remEl = document.getElementById(`set_rem_${idx}`);
-    const cutEl = document.getElementById(`set_cut_${idx}`);
-    if (remEl && cutEl) {
-      const remVal = Math.max(0, parseFloat(remEl.value) || 0);
-      const cutVal = Math.max(0, parseFloat(cutEl.value) || 0);
-      nenkyuData[name] = {
-        remain: Math.round(remVal * 10) / 10,
-        cutZeroLeft: Math.round(cutVal * 10) / 10
-      };
+  nenkyuData.logs.forEach(log => {
+    if (log.name === name) {
+      const diff = Number(log.diff || 0);
+      if (diff < 0) used += Math.abs(diff);
+      else added += diff;
     }
   });
-  await saveData();
-  toggleSetupPanel();
-  renderList();
+
+  const remain = Math.round((init + added - used) * 10) / 10;
+  return { init, used, added, remain };
 }
 
-function renderMonthBanner() {
-  const month = new Date().getMonth() + 1;
-  const textEl = document.getElementById("monthText");
-  if (month >= 11 || month <= 3) {
-    textEl.innerHTML = `🚨 <b>${month}月（警報期間）</b>：カット0未達成者は優先取得が必要です`;
-  } else if (month >= 9) {
-    textEl.innerHTML = `⚠️ <b>${month}月（アラート期間）</b>：9月アラート基準です`;
-  } else if (month >= 6) {
-    textEl.innerHTML = `📢 <b>${month}月（お知らせ期間）</b>：6月確認基準です`;
-  } else {
-    textEl.innerHTML = `📅 <b>${month}月</b>：早出表の年休と自動連動します`;
-  }
+function updateInitialDays(name, val) {
+  const num = parseFloat(val);
+  nenkyuData.initialDays[name] = isNaN(num) ? 0 : num;
+  saveNenkyuData();
+  renderCards();
 }
 
-function getStatusBadge(cutZeroLeft) {
-  if (cutZeroLeft <= 0) return `<span class="status-badge status-ok">🟢 カット0達成</span>`;
-  const month = new Date().getMonth() + 1;
-  if (month >= 11 || month <= 3) return `<span class="status-badge status-danger">🚨 警報：あと${cutZeroLeft}日</span>`;
-  if (month >= 9) return `<span class="status-badge status-warn">⚠️ アラート：あと${cutZeroLeft}日</span>`;
-  return `<span class="status-badge status-info">カット0まで ${cutZeroLeft}日</span>`;
+function addNenkyuLog(name, diff, label) {
+  const now = new Date();
+  const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+  nenkyuData.logs.unshift({
+    id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    name,
+    diff,
+    label,
+    date: dateStr
+  });
+  saveNenkyuData();
+  renderAll();
 }
 
-// 順番を勝手に並び替えず、メンバー登録順のまま固定表示
-function renderList() {
-  const container = document.getElementById("nenkyuList");
+function deleteLog(id) {
+  nenkyuData.logs = nenkyuData.logs.filter(l => l.id !== id);
+  saveNenkyuData();
+  renderAll();
+}
+
+function renderInitList() {
+  const el = document.getElementById("initList");
   if (allMembers.length === 0) {
-    container.innerHTML = `<div class="month-banner">先に早出表アプリでメンバーを登録してください。</div>`;
+    el.innerHTML = `<p class="note">メンバーが登録されていません</p>`;
     return;
   }
-
-  container.innerHTML = allMembers.map(name => {
-    const stat = getMemberStat(name);
-    const cutClass = stat.cutZeroLeft <= 0 ? "done" : "pending";
+  el.innerHTML = allMembers.map(name => {
+    const val = nenkyuData.initialDays[name] ?? 20;
+    const badge = getRoleBadgeHTML(name);
     return `
-      <div class="member-row">
-        <div class="row-top">
-          <span class="member-name">${name}</span>
-          ${getStatusBadge(stat.cutZeroLeft)}
-        </div>
-        <div class="controls-row">
-          <div class="stat-box">
-            <span class="ctrl-label">年休残数</span>
-            <div class="ctrl-btns">
-              <button type="button" class="cnt-btn" onclick="changeBoth('${name}', -0.5)">−0.5</button>
-              <div><span class="remain-val">${stat.remain}</span><span class="remain-unit">日</span></div>
-              <button type="button" class="cnt-btn" onclick="changeBoth('${name}', 0.5)">＋0.5</button>
-            </div>
-          </div>
-          <div class="stat-box">
-            <span class="ctrl-label">カット0まで残り</span>
-            <div><span class="cut-val ${cutClass}">${stat.cutZeroLeft}</span><span class="remain-unit">日</span></div>
-          </div>
+      <div class="list-item">
+        <span class="name-with-role">${badge}<span>${name}</span></span>
+        <div>
+          <input type="number" step="0.5" class="init-input" value="${val}" onchange="updateInitialDays('${name}', this.value)"> 日
         </div>
       </div>
     `;
   }).join("");
 }
 
-function changeBoth(name, delta) {
-  const stat = getMemberStat(name);
-  stat.remain = Math.max(0, Math.round((stat.remain + delta) * 10) / 10);
-  stat.cutZeroLeft = Math.max(0, Math.round((stat.cutZeroLeft + delta) * 10) / 10);
-  renderList();
-  saveData();
+function renderCards() {
+  const el = document.getElementById("memberCards");
+  if (allMembers.length === 0) {
+    el.innerHTML = `<div class="panel"><p class="note">早出表側でメンバーを登録すると自動でここに表示されます。</p></div>`;
+    return;
+  }
+
+  el.innerHTML = allMembers.map(name => {
+    const { init, used, remain } = getMemberSummary(name);
+    const lowCls = remain <= 5 ? "low" : "";
+    const badge = getRoleBadgeHTML(name);
+    return `
+      <div class="member-card">
+        <div class="card-top">
+          <span class="name-with-role">${badge}<span class="member-name">${name}</span></span>
+          <span class="remain-badge ${lowCls}">残 ${remain} 日</span>
+        </div>
+        <div class="stats-row">
+          <span>初期: ${init}日</span>
+          <span>取得済: ${used}日</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="act-btn minus" onclick="addNenkyuLog('${name}', -1, '1日取得')">-1日</button>
+          <button type="button" class="act-btn minus" onclick="addNenkyuLog('${name}', -0.5, '半日取得')">-0.5日</button>
+          <button type="button" class="act-btn plus" onclick="addNenkyuLog('${name}', 1, '1日付与')">+1日</button>
+          <button type="button" class="act-btn plus" onclick="addNenkyuLog('${name}', 0.5, '半日付与')">+0.5日</button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
-  renderMonthBanner();
-  await loadData();
-  renderList();
-});
+function renderHistory() {
+  const el = document.getElementById("historyList");
+  if (nenkyuData.logs.length === 0) {
+    el.innerHTML = `<p class="note">まだ履歴はありません</p>`;
+    return;
+  }
+  el.innerHTML = nenkyuData.logs.slice(0, 50).map(log => {
+    const sign = log.diff > 0 ? `+${log.diff}` : `${log.diff}`;
+    return `
+      <div class="history-item">
+        <span><b>${log.date}</b> ${log.name}（${log.label}: ${sign}日）</span>
+        <button type="button" class="del-log-btn" onclick="deleteLog('${log.id}')">取消</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderAll() {
+  renderInitList();
+  renderCards();
+  renderHistory();
+}
+
+setupUI();
+loadData();
 </script>
 </body>
 </html>
