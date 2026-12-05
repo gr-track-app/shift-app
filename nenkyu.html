@@ -229,7 +229,23 @@
 const DB_BASE_URL = "https://" + "gr-track-app-default-rtdb.firebaseio.com";
 const SHIFT_STORAGE_KEY = "gr_track_manager_data_v1";
 const NENKYU_STORAGE_KEY = "gr_nenkyu_cut0_data_v1";
+const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
+const ROLE_CLASS_MAP = {
+  "組長": "role-kumicho",
+  "TL": "role-tl",
+  "EX": "role-ex",
+  "一般": "role-ippan"
+};
 
+let memberRolesMap = {};
+
+function getRoleBadgeHTML(name) {
+  const role = memberRolesMap[name] || "一般";
+  const cls = ROLE_CLASS_MAP[role] || "role-ippan";
+  return `<span class="role-badge ${cls}">${role}</span>`;
+}
+
+  
 let allMembers = [];
 let nenkyuData = {};
 let isSaving = false;
