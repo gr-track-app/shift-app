@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -171,559 +170,401 @@ function shuffleArray(array) {
   }
   return arr;
 }
-function generateCandidateSchedule(shiftData, positions) {
-  const schedule = {};
-  const tempCount = { ...(shiftData.count || {}) };
-  const tempPosCount = {};
-  const thisWeekCount = {};
-  const thisWeekPosCount = {};
+function createShiftSchedule(data, shift) {
+  const positions = POSITIONS_BY_SHIFT[shift] || ["A", "B", "C", "D"];
+  const allMembers = [...(data.members || [])];
+  const skills = data.skills || {};
+  const holidays = data.holidays || {};
+  const baseCounts = { ...(data.earlyCounts || {}) };
+  const activeMembers = allMembers.filter(m => positions.some(p => skills[m]?.[p] === true));
 
-  const activeMembers = shiftData.members.filter(m =>
-    positions.some(p => Boolean(shiftData.skills?.[m]?.[p]))
-  );
-
-  activeMembers.forEach(m => {
-    if (tempCount[m] === undefined) tempCount[m] = 0;
-    tempPosCount[m] = { ...(shiftData.posCount?.[m] || {}) };
-    thisWeekCount[m] = 0;
-    thisWeekPosCount[m] = {};
-    positions.forEach(p => {
-      if (tempPosCount[m][p] === undefined) tempPosCount[m][p] = 0;
-      thisWeekPosCount[m][p] = 0;
-    });
+  const validCounts = activeMembers.map(m => baseCounts[m] ?? 0);
+  const avgCount = validCounts.length > 0 ? Math.round(validCounts.reduce((a, b) => a + b, 0) / validCounts.length) : 0;
+  allMembers.forEach(m => {
+    if (baseCounts[m] === undefined) baseCounts[m] = avgCount;
   });
 
-  let prevDayAssigned = new Set();
-  let prevDayPosMap = {};
-
-  for (const day of DAYS) {
-    schedule[day] = {};
-    const assignedToday = new Set();
-
-    const sortedPositions = [...positions].sort((a, b) => {
-      const countA = activeMembers.filter(m =>
-        !getAbsenceType(shiftData.holidays?.[m]?.[day]) && shiftData.skills?.[m]?.[a]
-      ).length;
-      const countB = activeMembers.filter(m =>
-        !getAbsenceType(shiftData.holidays?.[m]?.[day]) && shiftData.skills?.[m]?.[b]
-      ).length;
-      return countA - countB;
-    });
-
-    for (const pos of sortedPositions) {
-      const candidates = activeMembers.filter(m => {
-        const isAbsent = Boolean(getAbsenceType(shiftData.holidays?.[m]?.[day]));
-        const hasSkill = Boolean(shiftData.skills?.[m]?.[pos]);
-        return !isAbsent && !assignedToday.has(m) && hasSkill;
-      });
-
-      if (candidates.length === 0) {
-        schedule[day][pos] = "";
-        continue;
-      }
-
-      const shuffled = shuffleArray(candidates);
-      shuffled.sort((a, b) => {
-        const scoreA =
-          (thisWeekPosCount[a]?.[pos] || 0) * 2000 +
-          (prevDayPosMap[pos] === a ? 2500 : 0) +
-          (thisWeekCount[a] || 0) * 400 +
-          (tempCount[a] || 0) * 60 +
-          (tempPosCount[a]?.[pos] || 0) * 50 +
-          (prevDayAssigned.has(a) ? 30 : 0);
-
-        const scoreB =
-          (thisWeekPosCount[b]?.[pos] || 0) * 2000 +
-          (prevDayPosMap[pos] === b ? 2500 : 0) +
-          (thisWeekCount[b] || 0) * 400 +
-          (tempCount[b] || 0) * 60 +
-          (tempPosCount[b]?.[pos] || 0) * 50 +
-          (prevDayAssigned.has(b) ? 30 : 0);
-
-        return scoreA - scoreB;
-      });
-
-      const chosen = shuffled.shift();
-      schedule[day][pos] = chosen;
-      assignedToday.add(chosen);
-      thisWeekCount[chosen] = (thisWeekCount[chosen] || 0) + 1;
-      tempCount[chosen] = (tempCount[chosen] || 0) + 1;
-      tempPosCount[chosen][pos] = (tempPosCount[chosen][pos] || 0) + 1;
-      thisWeekPosCount[chosen][pos] = (thisWeekPosCount[chosen][pos] || 0) + 1;
-    }
-
-    prevDayAssigned = assignedToday;
-    prevDayPosMap = { ...schedule[day] };
+  if (activeMembers.length === 0) {
+    return {
+      schedule: Object.fromEntries(DAYS.map(d => [d, Object.fromEntries(positions.map(p => [p, ""]))])),
+      updatedCounts: baseCounts
+    };
   }
-  return schedule;
-}
 
-function evaluateSchedule(schedule, shiftData, positions) {
-  let penalty = 0;
-  const weekCount = {};
-  const weekPosCount = {};
-
-  const activeMembers = shiftData.members.filter(m =>
-    positions.some(p => Boolean(shiftData.skills?.[m]?.[p]))
-  );
-
-  activeMembers.forEach(m => {
-    weekCount[m] = 0;
-    weekPosCount[m] = {};
-    positions.forEach(p => (weekPosCount[m][p] = 0));
-  });
-
-  for (let i = 0; i < DAYS.length; i++) {
-    const day = DAYS[i];
-    const prevDay = i > 0 ? DAYS[i - 1] : null;
-
-    for (const pos of positions) {
-      const person = schedule[day][pos];
-      if (!person) { penalty += 10000; continue; }
-      weekCount[person] = (weekCount[person] || 0) + 1;
-      weekPosCount[person][pos] = (weekPosCount[person][pos] || 0) + 1;
-      if (weekPosCount[person][pos] > 1) penalty += 2000;
-      if (prevDay) {
-        if (schedule[prevDay][pos] === person) penalty += 2500;
-        if (positions.some(p => schedule[prevDay][p] === person)) penalty += 20;
-      }
-    }
-  }
-  const counts = Object.values(weekCount);
-  if (counts.length > 0) penalty += (Math.max(...counts) - Math.min(...counts)) * 450;
-  return penalty;
-}
-
-function generateBestSchedule(shiftData, shiftKey) {
-  const positions = POSITIONS_BY_SHIFT[shiftKey];
   let bestSchedule = null;
   let bestScore = Infinity;
-  for (let i = 0; i < 120; i++) {
-    const candidate = generateCandidateSchedule(shiftData, positions);
-    const score = evaluateSchedule(candidate, shiftData, positions);
-    if (score < bestScore) { bestScore = score; bestSchedule = candidate; }
-  }
-  return bestSchedule;
-}
-function isUnlearnedForPosition(member, pos, shiftData) {
-  if (!member || !pos) return false;
-  return !shiftData.skills?.[member]?.[pos];
-}
+  let bestWeeklyCount = null;
 
-function getAbsenceBadgeInfo(type) {
-  if (type === "nenkyu") return { label: "年", cls: "tag-nenkyu" };
-  if (type === "tokkyu") return { label: "特", cls: "tag-tokkyu" };
-  if (type === "kyouiku") return { label: "教", cls: "tag-kyouiku" };
-  return null;
-}
+  for (let attempt = 0; attempt < 150; attempt++) {
+    const schedule = {};
+    const weeklyCount = Object.fromEntries(activeMembers.map(m => [m, 0]));
+    const weeklyPosUsed = Object.fromEntries(activeMembers.map(m => [m, new Set()]));
+    let penalty = 0;
 
-function renderScheduleBoard(schedule, shiftData, shiftKey, dailyEduMap = {}, savedHolidays = {}) {
-  const scheduleArea = document.getElementById("scheduleArea");
-  if (!schedule || Object.keys(schedule).length === 0) {
-    scheduleArea.innerHTML = `<div class="empty-board">「📝 早出表作成」を押してください</div>`;
-    return;
-  }
+    for (let dIdx = 0; dIdx < DAYS.length; dIdx++) {
+      const day = DAYS[dIdx];
+      const prevDay = dIdx > 0 ? DAYS[dIdx - 1] : null;
+      schedule[day] = {};
+      const assignedToday = new Set();
 
-  const positions = POSITIONS_BY_SHIFT[shiftKey];
-  const leftPositions = positions.filter(p => p === "A" || p === "B");
-  const rightPositions = positions.filter(p => p === "C" || p === "D");
-
-  let html = "";
-  for (const day of DAYS) {
-    const offList = [];
-    shiftData.members.forEach(m => {
-      const type = getAbsenceType(savedHolidays?.[m]?.[day]);
-      if (type) {
-        offList.push({ name: m, info: getAbsenceBadgeInfo(type) });
-      }
-    });
-
-    html += `<div class="day-block"><div class="day-label">${day}曜日</div><div class="pos-grid">`;
-    html += `<div class="pos-col">`;
-    for (const pos of leftPositions) html += buildPositionCellHTML(day, pos, schedule[day]?.[pos] || "", shiftData, dailyEduMap);
-    html += `</div><div class="pos-col">`;
-    for (const pos of rightPositions) html += buildPositionCellHTML(day, pos, schedule[day]?.[pos] || "", shiftData, dailyEduMap);
-    html += `</div></div>`;
-    if (offList.length > 0) {
-      html += `<div class="day-holidays"><span>不在:</span>${offList.map(item => `<span class="holiday-tag ${item.info.cls}">${item.name}(${item.info.label})</span>`).join("")}</div>`;
-    }
-    html += `</div>`;
-  }
-  scheduleArea.innerHTML = html;
-}
-
-function buildPositionCellHTML(day, pos, assignedPerson, shiftData, dailyEduMap) {
-  const showOrange = isUnlearnedForPosition(assignedPerson, pos, shiftData);
-  const trainer = assignedPerson ? dailyEduMap[`${day}_${pos}`] : "";
-  let optionsHtml = `<option value="">-- 未定 --</option>`;
-  shiftData.members.forEach(m => {
-    const selected = m === assignedPerson ? "selected" : "";
-    optionsHtml += `<option value="${m}" ${selected}>${m}</option>`;
-  });
-  return `
-    <div class="pos-cell">
-      <span class="pos-tag">${pos}</span>
-      <div class="cell-content">
-        <div class="person-select-row">
-          ${showOrange ? `<span>🟠</span>` : ""}
-          <select class="board-select" data-day="${day}" data-pos="${pos}">${optionsHtml}</select>
-        </div>
-        ${trainer ? `<div class="trainer-badge">👨‍🏫 教育: ${trainer}</div>` : ""}
-      </div>
-    </div>`;
-}
-
-async function shareScheduleAsImage() {
-  const sData = appData.shifts[currentShift];
-  if (!sData.schedule) {
-    alert("先に「📝 早出表作成」を押してから共有してください。");
-    return;
-  }
-
-  const positions = POSITIONS_BY_SHIFT[currentShift];
-  const scale = 2;
-  const width = 420;
-  const headerH = 54;
-  const dayH = positions.length > 3 ? 126 : 102;
-  const height = headerH + DAYS.length * dayH + 16;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#09090b";
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.fillStyle = "#16161a";
-  ctx.fillRect(10, 10, width - 20, 38);
-  ctx.fillStyle = "#e60012";
-  ctx.fillRect(10, 10, 5, 38);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 17px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(`GR ${currentShift}直 早出表`, 24, 35);
-
-  let y = headerH + 6;
-  for (const day of DAYS) {
-    ctx.fillStyle = "#16161a";
-    ctx.beginPath();
-    ctx.roundRect(10, y, width - 20, dayH - 8, 8);
-    ctx.fill();
-    ctx.strokeStyle = "#2c2c32";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = "#e60012";
-    ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`${day}曜日`, 20, y + 20);
-
-    positions.forEach((pos, idx) => {
-      const col = idx < 2 ? 0 : 1;
-      const row = idx % 2;
-      const boxX = 20 + col * 192;
-      const boxY = y + 28 + row * 34;
-      const person = sData.schedule[day]?.[pos] || "-- 未定 --";
-      const trainer = person ? (sData.dailyEducation?.[`${day}_${pos}`] || "") : "";
-
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.roundRect(boxX, boxY, 184, 28, 6);
-      ctx.fill();
-
-      ctx.fillStyle = "#e60012";
-      ctx.beginPath();
-      ctx.roundRect(boxX + 4, boxY + 4, 20, 20, 4);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillText(pos, boxX + 10, boxY + 18);
-
-      ctx.fillStyle = "#111111";
-      ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-      const labelText = trainer ? `${person}(教:${trainer})` : person;
-      ctx.fillText(labelText, boxX + 30, boxY + 19);
-    });
-
-    const offItems = [];
-    sData.members.forEach(m => {
-      const type = getAbsenceType(sData.savedHolidays?.[m]?.[day]);
-      if (type === "nenkyu") offItems.push({ text: `${m}(年)`, color: "#ff6b76" });
-      else if (type === "tokkyu") offItems.push({ text: `${m}(特)`, color: "#60a5fa" });
-      else if (type === "kyouiku") offItems.push({ text: `${m}(教)`, color: "#fbbf24" });
-    });
-    if (offItems.length > 0) {
-      ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
-      let curX = 95;
-      ctx.fillStyle = "#aaaaaa";
-      ctx.fillText("不在: ", curX, y + 20);
-      curX += ctx.measureText("不在: ").width;
-
-      offItems.forEach((item, i) => {
-        ctx.fillStyle = item.color;
-        ctx.fillText(item.text, curX, y + 20);
-        curX += ctx.measureText(item.text).width;
-        if (i < offItems.length - 1) {
-          ctx.fillStyle = "#666666";
-          ctx.fillText(" / ", curX, y + 20);
-          curX += ctx.measureText(" / ").width;
-        }
+      const posOrder = [...positions].sort((pA, pB) => {
+        const cA = activeMembers.filter(m => !getAbsenceType(holidays[m]?.[day]) && skills[m]?.[pA]).length;
+        const cB = activeMembers.filter(m => !getAbsenceType(holidays[m]?.[day]) && skills[m]?.[pB]).length;
+        return cA - cB;
       });
+
+      for (const pos of posOrder) {
+        let candidates = activeMembers.filter(m => {
+          if (assignedToday.has(m)) return false;
+          if (getAbsenceType(holidays[m]?.[day])) return false;
+          return skills[m]?.[pos] === true;
+        });
+
+        if (candidates.length === 0) {
+          schedule[day][pos] = "";
+          penalty += 100000;
+          continue;
+        }
+
+        const nonConsecutive = candidates.filter(m => !(prevDay && schedule[prevDay]?.[pos] === m));
+        if (nonConsecutive.length > 0) candidates = nonConsecutive;
+
+        const nonDupPos = candidates.filter(m => !weeklyPosUsed[m].has(pos));
+        if (nonDupPos.length > 0) candidates = nonDupPos;
+
+        candidates = shuffleArray(candidates);
+        candidates.sort((a, b) => {
+          const wDiff = weeklyCount[a] - weeklyCount[b];
+          if (wDiff !== 0) return wDiff;
+          return (baseCounts[a] + weeklyCount[a]) - (baseCounts[b] + weeklyCount[b]);
+        });
+
+        const chosen = candidates[0];
+        schedule[day][pos] = chosen;
+        assignedToday.add(chosen);
+
+        if (prevDay && schedule[prevDay]?.[pos] === chosen) penalty += 5000;
+        if (weeklyPosUsed[chosen].has(pos)) penalty += 1500;
+
+        weeklyCount[chosen]++;
+        weeklyPosUsed[chosen].add(pos);
+      }
     }
 
-    y += dayH;
+    const activeWeeklyVals = activeMembers.map(m => weeklyCount[m]);
+    const maxW = Math.max(...activeWeeklyVals);
+    const minW = Math.min(...activeWeeklyVals);
+    penalty += (maxW - minW) * 3000;
+    activeWeeklyVals.forEach(v => {
+      if (v >= 2) penalty += (v - 1) * 800;
+    });
+
+    const totalVals = activeMembers.map(m => baseCounts[m] + weeklyCount[m]);
+    penalty += (Math.max(...totalVals) - Math.min(...totalVals)) * 200;
+
+    if (penalty < bestScore) {
+      bestScore = penalty;
+      bestSchedule = schedule;
+      bestWeeklyCount = weeklyCount;
+    }
   }
 
-  canvas.toBlob(async blob => {
-    if (!blob) return;
-    const file = new File([blob], `shift_${currentShift}.png`, { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: `${currentShift}直 早出表、確認お願いします。`
-        });
-      } catch (err) {
-        if (err.name !== "AbortError") alert("共有に失敗しました。");
-      }
-    } else {
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank");
-    }
-  }, "image/png");
+  const updatedCounts = { ...baseCounts };
+  activeMembers.forEach(m => {
+    updatedCounts[m] = (updatedCounts[m] ?? 0) + (bestWeeklyCount[m] || 0);
+  });
+
+  return { schedule: bestSchedule, updatedCounts };
 }
-const STORAGE_KEY = "gr_track_manager_data_v1";
-const NENKYU_STORAGE_KEY = "gr_nenkyu_cut0_data_v1";
+
+function renderScheduleBoard(container, schedule, members, holidays, shift, onManualChange) {
+  const positions = POSITIONS_BY_SHIFT[shift] || ["A", "B", "C", "D"];
+  container.innerHTML = "";
+
+  if (!schedule) {
+    container.innerHTML = `<div class="empty-board">「📝 早出表作成」を押してください</div>`;
+    return;
+  }
+
+  const sortedMembers = [...(members || [])].sort((a, b) => a.localeCompare(b, "ja"));
+
+  DAYS.forEach(day => {
+    const dayBlock = document.createElement("div");
+    dayBlock.className = "day-block";
+
+    const dayHeader = document.createElement("div");
+    dayHeader.className = "day-header";
+    dayHeader.textContent = `${day}曜日`;
+    dayBlock.appendChild(dayHeader);
+
+    const grid = document.createElement("div");
+    grid.className = "pos-grid";
+
+    positions.forEach(pos => {
+      const assigned = schedule[day]?.[pos] || "";
+      const cell = document.createElement("div");
+      cell.className = "pos-cell";
+
+      const badge = document.createElement("span");
+      badge.className = "pos-badge";
+      badge.textContent = pos;
+
+      const select = document.createElement("select");
+      select.className = "member-select";
+
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "未配置";
+      select.appendChild(emptyOpt);
+
+      sortedMembers.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        const abs = getAbsenceType(holidays?.[m]?.[day]);
+        const suffix = abs === "nenkyu" ? " (年休)" : abs === "tokkyu" ? " (特休)" : abs === "kyouiku" ? " (教育)" : "";
+        opt.textContent = m + suffix;
+        if (m === assigned) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      select.addEventListener("change", () => {
+        if (onManualChange) onManualChange(day, pos, select.value);
+      });
+
+      cell.appendChild(badge);
+      cell.appendChild(select);
+      grid.appendChild(cell);
+    });
+
+    dayBlock.appendChild(grid);
+    container.appendChild(dayBlock);
+  });
+
+  const holidayItems = [];
+  DAYS.forEach(day => {
+    sortedMembers.forEach(m => {
+      const abs = getAbsenceType(holidays?.[m]?.[day]);
+      if (abs === "nenkyu") {
+        holidayItems.push({ text: `${day}:${m}(年)`, cls: "tag-nenkyu" });
+      } else if (abs === "tokkyu") {
+        holidayItems.push({ text: `${day}:${m}(特)`, cls: "tag-tokkyu" });
+      } else if (abs === "kyouiku") {
+        holidayItems.push({ text: `${day}:${m}(教)`, cls: "tag-kyouiku" });
+      }
+    });
+  });
+
+  if (holidayItems.length > 0) {
+    const hBox = document.createElement("div");
+    hBox.className = "holiday-summary";
+    const title = document.createElement("div");
+    title.className = "holiday-summary-title";
+    title.textContent = "📅 年休・特休・教育 対象者";
+    hBox.appendChild(title);
+
+    const tags = document.createElement("div");
+    tags.className = "holiday-tags";
+    holidayItems.forEach(item => {
+      const tag = document.createElement("span");
+      tag.className = `holiday-tag ${item.cls}`;
+      tag.textContent = item.text;
+      tags.appendChild(tag);
+    });
+    hBox.appendChild(tags);
+    container.appendChild(hBox);
+  }
+}
+
+const DATA_URL = DB_BASE_URL + "/shiftData.json";
+const NENKYU_DATA_URL = DB_BASE_URL + "/nenkyuData.json";
+
 let currentShift = "1";
 let appData = {
   shifts: {
-    "1": createEmptyShiftData(),
-    "2": createEmptyShiftData()
+    "1": { members: [], skills: {}, holidays: {}, education: [], earlyCounts: {}, schedule: null },
+    "2": { members: [], skills: {}, holidays: {}, education: [], earlyCounts: {}, schedule: null }
   }
 };
+let isSaving = false;
+let pendingSave = false;
 
-function createEmptyShiftData() {
-  return {
-    members: [],
-    skills: {},
-    holidays: {},
-    savedHolidays: {},
-    count: {},
-    posCount: {},
-    cycleCount: 0,
-    schedule: null,
-    dailyEducation: {}
-  };
-}
-
-function setSyncStatus(text) {
-  const el = document.getElementById("syncStatus");
-  if (el) el.textContent = text;
-}
-
-async function loadAppData() {
-  setSyncStatus("☁️ 読込中...");
-  try {
-    const res = await fetch(`${DB_BASE_URL}/shiftData.json?t=${Date.now()}`);
-    const cloudData = await res.json();
-    if (cloudData && cloudData.shifts) {
-      ["1", "2"].forEach(s => {
-        if (cloudData.shifts[s]) {
-          appData.shifts[s] = { ...createEmptyShiftData(), ...cloudData.shifts[s] };
-        }
-      });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      setSyncStatus("☁️ 同期完了");
-    } else {
-      const localRaw = localStorage.getItem(STORAGE_KEY);
-      if (localRaw) {
-        const parsed = JSON.parse(localRaw);
-        const src = parsed.shifts || parsed;
-        ["1", "2"].forEach(s => {
-          if (src[s]) appData.shifts[s] = { ...createEmptyShiftData(), ...src[s] };
-        });
-        await saveAppData();
-      } else {
-        setSyncStatus("☁️ 同期完了");
-      }
-    }
-  } catch (e) {
-    console.error("クラウド読込エラー:", e);
-    const localRaw = localStorage.getItem(STORAGE_KEY);
-    if (localRaw) {
-      const parsed = JSON.parse(localRaw);
-      const src = parsed.shifts || parsed;
-      ["1", "2"].forEach(s => {
-        if (src[s]) appData.shifts[s] = { ...createEmptyShiftData(), ...src[s] };
-      });
-    }
-    setSyncStatus("⚠️ オフライン");
+function getCurrentShiftData() {
+  if (!appData.shifts) appData.shifts = {};
+  if (!appData.shifts[currentShift]) {
+    appData.shifts[currentShift] = { members: [], skills: {}, holidays: {}, education: [], earlyCounts: {}, schedule: null };
   }
-  normalizeCurrentShiftData();
+  return appData.shifts[currentShift];
+}
+
+function normalizeSingleShift(shiftKey) {
+  if (!appData.shifts) appData.shifts = {};
+  if (!appData.shifts[shiftKey]) {
+    appData.shifts[shiftKey] = { members: [], skills: {}, holidays: {}, education: [], earlyCounts: {}, schedule: null };
+  }
+  const sData = appData.shifts[shiftKey];
+  if (!Array.isArray(sData.members)) sData.members = sData.members ? Object.values(sData.members) : [];
+  sData.members = [...new Set(sData.members.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  if (!sData.skills || typeof sData.skills !== "object") sData.skills = {};
+  if (!sData.holidays || typeof sData.holidays !== "object") sData.holidays = {};
+  if (!Array.isArray(sData.education)) sData.education = sData.education ? Object.values(sData.education) : [];
+  if (!sData.earlyCounts || typeof sData.earlyCounts !== "object") sData.earlyCounts = {};
+  if (!sData.count || typeof sData.count !== "object") sData.count = {};
+  if (!sData.posCount || typeof sData.posCount !== "object") sData.posCount = {};
 }
 
 function normalizeCurrentShiftData() {
-  const sData = appData.shifts[currentShift];
-  const positions = POSITIONS_BY_SHIFT[currentShift];
+  normalizeSingleShift("1");
+  normalizeSingleShift("2");
 
-  if (!Array.isArray(sData.members)) sData.members = [];
-  sData.members.sort((a, b) => a.localeCompare(b, "ja"));
-  if (!sData.skills) sData.skills = {};
-  if (!sData.holidays) sData.holidays = {};
-  if (!sData.savedHolidays) sData.savedHolidays = {};
-  if (!sData.count) sData.count = {};
-  if (!sData.posCount) sData.posCount = {};
-  if (!sData.dailyEducation) sData.dailyEducation = {};
-  if (sData.cycleCount === undefined) sData.cycleCount = 0;
+  const d1 = appData.shifts["1"];
+  const d2 = appData.shifts["2"];
+  const unifiedMembers = [...new Set([...d1.members, ...d2.members])].sort((a, b) => a.localeCompare(b, "ja"));
 
-  sData.members.forEach(m => {
-    if (!sData.skills[m]) sData.skills[m] = {};
-    if (!sData.holidays[m]) sData.holidays[m] = {};
-    if (sData.count[m] === undefined) sData.count[m] = 0;
-    if (!sData.posCount[m]) sData.posCount[m] = {};
-    positions.forEach(p => {
-      if (sData.posCount[m][p] === undefined) sData.posCount[m][p] = 0;
+  let changed = false;
+  ["1", "2"].forEach(s => {
+    const sData = appData.shifts[s];
+    const positions = POSITIONS_BY_SHIFT[s] || ["A", "B", "C", "D"];
+    const activeMembers = sData.members.filter(m => positions.some(p => sData.skills[m]?.[p] === true));
+    const validCounts = activeMembers.map(m => sData.earlyCounts[m] ?? 0);
+    const avgCount = validCounts.length > 0
+      ? Math.round(validCounts.reduce((a, b) => a + b, 0) / validCounts.length)
+      : 0;
+
+    unifiedMembers.forEach(name => {
+      if (!sData.members.includes(name)) {
+        sData.members.push(name);
+        if (!sData.skills[name]) sData.skills[name] = {};
+        if (!sData.holidays[name]) sData.holidays[name] = {};
+        if (sData.earlyCounts[name] === undefined) sData.earlyCounts[name] = avgCount;
+        if (sData.count[name] === undefined) sData.count[name] = avgCount;
+        changed = true;
+      }
     });
+    sData.members.sort((a, b) => a.localeCompare(b, "ja"));
   });
+
+  return changed;
+}
+
+function updateSyncStatus(text, isError = false) {
+  const el = document.getElementById("syncStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? "#ff5252" : "#00e676";
+}
+
+async function loadAppData() {
+  updateSyncStatus("☁️ 同期中...");
+  try {
+    const res = await fetch(DATA_URL);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const json = await res.json();
+    if (json && typeof json === "object") {
+      if (json.shifts) {
+        appData = json;
+      } else if (json["1"] || json["2"]) {
+        appData.shifts["1"] = { ...appData.shifts["1"], ...(json["1"] || {}) };
+        appData.shifts["2"] = { ...appData.shifts["2"], ...(json["2"] || {}) };
+      } else if (json.members) {
+        appData.shifts["1"] = { ...appData.shifts["1"], ...json };
+      }
+    }
+    const synced = normalizeCurrentShiftData();
+    refreshAllViews();
+    updateSyncStatus("☁️ 同期完了");
+    if (synced) {
+      await saveAppData();
+    }
+  } catch (e) {
+    console.error("Load error:", e);
+    normalizeCurrentShiftData();
+    refreshAllViews();
+    updateSyncStatus("⚠️ オフライン", true);
+  }
 }
 
 async function saveAppData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-  setSyncStatus("☁️ 保存中...");
+  if (isSaving) {
+    pendingSave = true;
+    return;
+  }
+  isSaving = true;
+  updateSyncStatus("☁️ 保存中...");
   try {
-    await fetch(`${DB_BASE_URL}/shiftData.json`, {
+    const res = await fetch(DATA_URL, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(appData)
     });
-    setSyncStatus("☁️ 同期完了");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    updateSyncStatus("☁️ 同期完了");
   } catch (e) {
-    console.error("クラウド保存エラー:", e);
-    setSyncStatus("⚠️ 保存失敗");
+    console.error("Save error:", e);
+    updateSyncStatus("⚠️ 保存失敗", true);
+  } finally {
+    isSaving = false;
+    if (pendingSave) {
+      pendingSave = false;
+      saveAppData();
+    }
   }
 }
 
-async function deductNenkyuFromHolidays(holidaysObj, membersList) {
+async function syncNenkyuMemberChange(name, mode) {
   try {
-    let nenkyuData = {};
-    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
-    const cloudN = await res.json();
-    if (cloudN) {
-      nenkyuData = cloudN;
-    } else {
-      const raw = localStorage.getItem(NENKYU_STORAGE_KEY);
-      if (raw) nenkyuData = JSON.parse(raw);
-    }
-
-    let hasChanges = false;
-    membersList.forEach(m => {
-      let daysTaken = 0;
-      DAYS.forEach(d => {
-        if (getAbsenceType(holidaysObj?.[m]?.[d]) === "nenkyu") {
-          daysTaken++;
-        }
-      });
-      if (daysTaken > 0) {
-        hasChanges = true;
-        if (!nenkyuData[m]) nenkyuData[m] = { remain: 20, cutZeroLeft: 5 };
-        nenkyuData[m].remain = Math.max(0, Math.round((nenkyuData[m].remain - daysTaken) * 10) / 10);
-        nenkyuData[m].cutZeroLeft = Math.max(0, Math.round((nenkyuData[m].cutZeroLeft - daysTaken) * 10) / 10);
+    const res = await fetch(NENKYU_DATA_URL);
+    const nenkyuData = res.ok ? ((await res.json()) || {}) : {};
+    if (mode === "add") {
+      if (!nenkyuData[name]) {
+        nenkyuData[name] = { remain: 20, cutZeroLeft: 5 };
+        await fetch(NENKYU_DATA_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nenkyuData)
+        });
       }
-    });
-
-    if (hasChanges) {
-      localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuData));
-      await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(nenkyuData)
-      });
+    } else if (mode === "delete") {
+      if (nenkyuData[name]) {
+        delete nenkyuData[name];
+        await fetch(NENKYU_DATA_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nenkyuData)
+        });
+      }
     }
   } catch (e) {
-    console.error("年休連動エラー:", e);
+    console.error("Nenkyu member sync error:", e);
   }
 }
-document.addEventListener("DOMContentLoaded", async () => {
-  await loadAppData();
-  setupEventListeners();
-  refreshAllViews();
-});
 
-function setupEventListeners() {
-  document.querySelectorAll(".shiftBtn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".shiftBtn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentShift = btn.dataset.shift;
-      normalizeCurrentShiftData();
-      closeAllPanels();
-      refreshAllViews();
-    });
-  });
-
-  document.querySelectorAll(".nav-btn[data-target]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.dataset.target;
-      const targetPanel = document.getElementById(targetId);
-      const isAlreadyOpen = !targetPanel.classList.contains("hidden");
-
-      closeAllPanels();
-
-      if (!isAlreadyOpen) {
-        btn.classList.add("active");
-        targetPanel.classList.remove("hidden");
-        if (targetId === "panel-education") {
-          renderEducationPanel();
-        }
-      }
-    });
-  });
-
-  document.querySelectorAll(".close-panel-btn").forEach(btn => {
-    btn.addEventListener("click", closeAllPanels);
-  });
-
-  document.getElementById("addMemberBtn").addEventListener("click", addMember);
-  document.getElementById("memberInput").addEventListener("keypress", e => {
-    if (e.key === "Enter") addMember();
-  });
-
-  document.getElementById("createButton").addEventListener("click", handleCreateSchedule);
-  document.getElementById("shareImgBtn").addEventListener("click", shareScheduleAsImage);
-
-  document.getElementById("scheduleArea").addEventListener("change", e => {
-    if (e.target.classList.contains("board-select")) {
-      const day = e.target.dataset.day;
-      const pos = e.target.dataset.pos;
-      const newPerson = e.target.value;
-      const sData = appData.shifts[currentShift];
-
-      if (sData.schedule && sData.schedule[day]) {
-        sData.schedule[day][pos] = newPerson;
-        if (!isUnlearnedForPosition(newPerson, pos, sData)) {
-          delete sData.dailyEducation[`${day}_${pos}`];
-        }
-        saveAppData();
-        renderBoard();
-        if (!document.getElementById("panel-education").classList.contains("hidden")) {
-          renderEducationPanel();
-        }
-      }
+async function deductNenkyuFromHolidays(memberName, deltaDays) {
+  try {
+    const res = await fetch(NENKYU_DATA_URL);
+    if (!res.ok) return;
+    const nenkyuData = (await res.json()) || {};
+    if (!nenkyuData[memberName]) {
+      nenkyuData[memberName] = { remain: 20, cutZeroLeft: 5 };
     }
-  });
-}
-
-function closeAllPanels() {
-  document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    const cur = parseFloat(nenkyuData[memberName].remain) || 0;
+    nenkyuData[memberName].remain = Math.max(0, Math.round((cur + deltaDays) * 10) / 10);
+    await fetch(NENKYU_DATA_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nenkyuData)
+    });
+  } catch (e) {
+    console.error("Nenkyu deduct error:", e);
+  }
 }
 
 function refreshAllViews() {
+  normalizeCurrentShiftData();
   document.getElementById("boardTitle").textContent = `${currentShift}直 早出表`;
   renderMemberList();
-  renderSkillArea();
   renderHolidayArea();
+  renderEducationPanel();
+  renderSkillArea();
   renderBoard();
 }
 
@@ -732,36 +573,60 @@ function addMember() {
   const name = input.value.trim();
   if (!name) return;
 
-  const sData = appData.shifts[currentShift];
-  if (sData.members.includes(name)) {
+  normalizeCurrentShiftData();
+  if (appData.shifts["1"].members.includes(name) || appData.shifts["2"].members.includes(name)) {
     alert("同じ名前のメンバーが既に登録されています。");
     return;
   }
 
-  let avgCount = 0;
-  if (sData.members.length > 0) {
-    const total = sData.members.reduce((sum, m) => sum + (sData.count[m] || 0), 0);
-    avgCount = Math.round(total / sData.members.length);
-  }
+  ["1", "2"].forEach(s => {
+    const sData = appData.shifts[s];
+    const positions = POSITIONS_BY_SHIFT[s] || ["A", "B", "C", "D"];
+    const activeMembers = sData.members.filter(m => positions.some(p => sData.skills[m]?.[p] === true));
+    const validCounts = activeMembers.map(m => sData.earlyCounts[m] ?? 0);
+    const avgCount = validCounts.length > 0
+      ? Math.round(validCounts.reduce((a, b) => a + b, 0) / validCounts.length)
+      : 0;
 
-  sData.members.push(name);
-  normalizeCurrentShiftData();
-  sData.count[name] = avgCount;
+    sData.members.push(name);
+    sData.members.sort((a, b) => a.localeCompare(b, "ja"));
+    sData.skills[name] = {};
+    sData.holidays[name] = {};
+    sData.earlyCounts[name] = avgCount;
+    sData.count[name] = avgCount;
+  });
 
   saveAppData();
+  syncNenkyuMemberChange(name, "add");
   input.value = "";
   refreshAllViews();
 }
 
 function deleteMember(name) {
-  if (!confirm(`「${name}」を削除しますか？`)) return;
-  const sData = appData.shifts[currentShift];
-  sData.members = sData.members.filter(m => m !== name);
-  delete sData.skills[name];
-  delete sData.holidays[name];
-  delete sData.count[name];
-  delete sData.posCount[name];
+  if (!confirm(`「${name}」を削除しますか？\n※1直・2直・年休管理のすべてから削除されます。`)) return;
+
+  ["1", "2"].forEach(s => {
+    const sData = appData.shifts[s];
+    sData.members = sData.members.filter(m => m !== name);
+    delete sData.skills[name];
+    delete sData.holidays[name];
+    delete sData.earlyCounts[name];
+    delete sData.count[name];
+    delete sData.posCount[name];
+    sData.education = (sData.education || []).filter(e => e.member !== name && e.trainer !== name);
+    if (sData.schedule) {
+      DAYS.forEach(d => {
+        if (sData.schedule[d]) {
+          Object.keys(sData.schedule[d]).forEach(p => {
+            if (sData.schedule[d][p] === name) sData.schedule[d][p] = "";
+          });
+        }
+      });
+    }
+  });
+
   saveAppData();
+  syncNenkyuMemberChange(name, "delete");
   refreshAllViews();
 }
 
@@ -782,244 +647,324 @@ function renderMemberList() {
   `).join("");
 }
 
-function renderSkillArea() {
-  const container = document.getElementById("skillArea");
-  const sData = appData.shifts[currentShift];
-  const positions = POSITIONS_BY_SHIFT[currentShift];
-
-  if (sData.members.length === 0) {
-    container.innerHTML = `<p class="panel-note">先にメンバーを登録してください</p>`;
-    return;
-  }
-
-  container.innerHTML = sData.members.map(m => {
-    const checks = positions.map(pos => {
-      const checked = sData.skills[m]?.[pos] ? "checked" : "";
-      return `
-        <label class="check-label">
-          <input type="checkbox" ${checked} onchange="toggleSkill('${m}', '${pos}', this.checked)">
-          ${pos}
-        </label>
-      `;
-    }).join("");
-
-    return `
-      <div class="list-item">
-        <span class="item-name">${m}</span>
-        <div class="check-group">${checks}</div>
-      </div>
-    `;
-  }).join("");
-}
-
-function toggleSkill(member, pos, isChecked) {
-  const sData = appData.shifts[currentShift];
-  if (!sData.skills[member]) sData.skills[member] = {};
-  sData.skills[member][pos] = isChecked;
-  saveAppData();
-  renderBoard();
-}
 function renderHolidayArea() {
-  const container = document.getElementById("holidayArea");
-  const sData = appData.shifts[currentShift];
-
-  if (sData.members.length === 0) {
-    container.innerHTML = `<p class="panel-note">先にメンバーを登録してください</p>`;
-    return;
-  }
-
-  container.innerHTML = sData.members.map(m => {
-    const buttons = DAYS.map(day => {
-      const type = getAbsenceType(sData.holidays[m]?.[day]);
-      let label = day;
-      let cls = "";
-      if (type === "nenkyu") { label = "年"; cls = "type-nenkyu"; }
-      else if (type === "tokkyu") { label = "特"; cls = "type-tokkyu"; }
-      else if (type === "kyouiku") { label = "教"; cls = "type-kyouiku"; }
-
-      return `
-        <button type="button" class="status-chip-btn ${cls}" onclick="cycleAbsence('${m}', '${day}')">
-          ${label}
-        </button>
-      `;
-    }).join("");
-
-    return `
-      <div class="list-item">
-        <span class="item-name">${m}</span>
-        <div class="check-group">${buttons}</div>
-      </div>
-    `;
-  }).join("");
-}
-
-function cycleAbsence(member, day) {
-  const sData = appData.shifts[currentShift];
-  if (!sData.holidays[member]) sData.holidays[member] = {};
-  const current = getAbsenceType(sData.holidays[member][day]);
-  const order = ["", "nenkyu", "tokkyu", "kyouiku"];
-  const next = order[(order.indexOf(current) + 1) % order.length];
-  if (next) {
-    sData.holidays[member][day] = next;
-  } else {
-    delete sData.holidays[member][day];
-  }
-  saveAppData();
-  renderHolidayArea();
-}
-
-async function handleCreateSchedule() {
-  const sData = appData.shifts[currentShift];
-  if (sData.members.length === 0) {
-    alert("メンバーを登録してから早出表を作成してください。");
-    return;
-  }
-
-  sData.savedHolidays = JSON.parse(JSON.stringify(sData.holidays || {}));
-  await deductNenkyuFromHolidays(sData.savedHolidays, sData.members);
-
-  const newSchedule = generateBestSchedule(sData, currentShift);
-  sData.schedule = newSchedule;
-  sData.dailyEducation = {};
-
-  const positions = POSITIONS_BY_SHIFT[currentShift];
-  for (const day of DAYS) {
-    for (const pos of positions) {
-      const person = newSchedule[day][pos];
-      if (person) {
-        sData.count[person] = (sData.count[person] || 0) + 1;
-        sData.posCount[person][pos] = (sData.posCount[person][pos] || 0) + 1;
-      }
-    }
-  }
-
-  sData.cycleCount = (sData.cycleCount || 0) + 1;
-  if (sData.cycleCount >= 2) {
-    sData.cycleCount = 0;
-    sData.members.forEach(m => {
-      sData.count[m] = 0;
-      positions.forEach(p => {
-        if (sData.posCount[m]) sData.posCount[m][p] = 0;
-      });
+  const data = getCurrentShiftData();
+  const area = document.getElementById("holidayArea");
+  area.innerHTML = "";
+  data.members.forEach(name => {
+    if (!data.holidays[name]) data.holidays[name] = {};
+    const row = document.createElement("div");
+    row.className = "list-item";
+    const label = document.createElement("span");
+    label.className = "item-name";
+    label.textContent = name;
+    const daysBox = document.createElement("div");
+    daysBox.className = "check-group";
+    DAYS.forEach(d => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const curType = getAbsenceType(data.holidays[name][d]);
+      btn.className = "status-chip-btn" + (curType ? ` type-${curType}` : "");
+      btn.textContent = curType === "nenkyu" ? "年" : curType === "tokkyu" ? "特" : curType === "kyouiku" ? "教" : d;
+      btn.onclick = async () => {
+        const prev = getAbsenceType(data.holidays[name][d]);
+        const order = ["", "nenkyu", "tokkyu", "kyouiku"];
+        const next = order[(order.indexOf(prev) + 1) % order.length];
+        data.holidays[name][d] = next;
+        renderHolidayArea();
+        renderBoard();
+        if (prev !== "nenkyu" && next === "nenkyu") {
+          await deductNenkyuFromHolidays(name, -1);
+        } else if (prev === "nenkyu" && next !== "nenkyu") {
+          await deductNenkyuFromHolidays(name, 1);
+        }
+        await saveAppData();
+      };
+      daysBox.appendChild(btn);
     });
-  }
-
-  sData.holidays = {};
-  sData.members.forEach(m => {
-    sData.holidays[m] = {};
+    row.appendChild(label);
+    row.appendChild(daysBox);
+    area.appendChild(row);
   });
-
-  await saveAppData();
-  closeAllPanels();
-  renderHolidayArea();
-  renderBoard();
 }
+
 
 function renderEducationPanel() {
-  const container = document.getElementById("educationList");
-  const sData = appData.shifts[currentShift];
+  const data = getCurrentShiftData();
+  const area = document.getElementById("educationList");
+  const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
+  area.innerHTML = "";
+  const form = document.createElement("div");
+  form.className = "edu-card";
+  form.style.cssText = "display:flex; flex-direction:column; gap:8px;";
+  const row1 = document.createElement("div");
+  row1.style.cssText = "display:flex; gap:8px;";
+  const daySel = document.createElement("select");
+  daySel.className = "edu-select";
+  DAYS.forEach(d => {
+    const o = document.createElement("option");
+    o.value = d;
+    o.textContent = d + "曜";
+    daySel.appendChild(o);
+  });
+  const posSel = document.createElement("select");
+  posSel.className = "edu-select";
+  positions.forEach(p => {
+    const o = document.createElement("option");
+    o.value = p;
+    o.textContent = p;
+    posSel.appendChild(o);
+  });
+  row1.append(daySel, posSel);
 
-  if (!sData.schedule) {
-    container.innerHTML = `<p class="panel-note">先に「📝 早出表作成」を押してください</p>`;
-    return;
-  }
+  const row2 = document.createElement("div");
+  row2.style.cssText = "display:flex; gap:8px; align-items:center;";
+  const memSel = document.createElement("select");
+  memSel.className = "edu-select";
+  data.members.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m;
+    o.textContent = m;
+    memSel.appendChild(o);
+  });
+  const trainerSel = document.createElement("select");
+  trainerSel.className = "edu-select";
+  data.members.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m;
+    o.textContent = m;
+    trainerSel.appendChild(o);
+  });
+  const labelSpan = document.createElement("span");
+  labelSpan.style.cssText = "font-size:12px; color:#aaa; white-space:nowrap;";
+  labelSpan.textContent = "に教育する人→";
+  row2.append(memSel, labelSpan, trainerSel);
 
-  const positions = POSITIONS_BY_SHIFT[currentShift];
-  let dayOpts = DAYS.map(d => `<option value="${d}">${d}曜</option>`).join("");
-  let posOpts = positions.map(p => `<option value="${p}">${p}</option>`).join("");
-  let memberOpts = sData.members.map(m => `<option value="${m}">${m}</option>`).join("");
-
-  let html = `
-    <div class="edu-card" style="flex-direction: column; align-items: stretch; gap: 8px;">
-      <div style="display:flex; gap:6px;">
-        <select id="eduDay" class="edu-select" style="min-width:0; flex:1;">${dayOpts}</select>
-        <select id="eduPos" class="edu-select" style="min-width:0; flex:1;">${posOpts}</select>
-      </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <select id="eduTrainee" class="edu-select" style="min-width:0; flex:1;">${memberOpts}</select>
-        <span style="font-size:12px; color:#aaa;">に教育する人→</span>
-        <select id="eduTrainer" class="edu-select" style="min-width:0; flex:1;">${memberOpts}</select>
-      </div>
-      <button type="button" class="primary-btn" style="padding:8px; font-size:14px;" onclick="applyManualEducation()">この日の教育を反映</button>
-    </div>
-  `;
-
-  const entries = [];
-  for (const day of DAYS) {
-    for (const pos of positions) {
-      const person = sData.schedule[day]?.[pos];
-      if (person && isUnlearnedForPosition(person, pos, sData)) {
-        entries.push({ day, pos, trainee: person, key: `${day}_${pos}` });
-      }
+  const applyBtn = document.createElement("button");
+  applyBtn.type = "button";
+  applyBtn.className = "primary-btn";
+  applyBtn.style.width = "100%";
+  applyBtn.textContent = "この日の教育を反映";
+  applyBtn.onclick = async () => {
+    if (!memSel.value || !trainerSel.value) return;
+    if (!data.schedule) {
+      data.schedule = Object.fromEntries(DAYS.map(d => [d, Object.fromEntries(positions.map(p => [p, ""]))]));
     }
-  }
-
-  if (entries.length > 0) {
-    html += entries.map(item => {
-      const currentTrainer = sData.dailyEducation[item.key] || "";
-      let options = `<option value="">-- 教育なし --</option>`;
-      sData.members.forEach(m => {
-        if (m !== item.trainee) {
-          const selected = m === currentTrainer ? "selected" : "";
-          options += `<option value="${m}" ${selected}>${m}</option>`;
-        }
-      });
-
-      return `
-        <div class="edu-card">
-          <span class="item-name">${item.day}(${item.pos}) 🟠${item.trainee}</span>
-          <select class="edu-select" onchange="setDailyTrainer('${item.key}', this.value)">
-            ${options}
-          </select>
-        </div>
-      `;
-    }).join("");
-  }
-
-  container.innerHTML = html;
+    data.schedule[daySel.value][posSel.value] = trainerSel.value;
+    data.education = (data.education || []).filter(e => !(e.day === daySel.value && e.pos === posSel.value));
+    data.education.push({ day: daySel.value, pos: posSel.value, member: memSel.value, trainer: trainerSel.value });
+    renderEducationPanel();
+    renderBoard();
+    await saveAppData();
+  };
+  form.append(row1, row2, applyBtn);
+  area.appendChild(form);
+  (data.education || []).forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "list-item";
+    row.innerHTML = `<span class="item-name">${item.day}曜 ${item.pos}：<b>${item.member}</b> (指導:${item.trainer || "-"})</span>`;
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "del-btn";
+    delBtn.textContent = "削除";
+    delBtn.onclick = async () => {
+      data.education.splice(idx, 1);
+      renderEducationPanel();
+      await saveAppData();
+    };
+    row.appendChild(delBtn);
+    area.appendChild(row);
+  });
 }
 
-function applyManualEducation() {
-  const sData = appData.shifts[currentShift];
-  const day = document.getElementById("eduDay").value;
-  const pos = document.getElementById("eduPos").value;
-  const trainee = document.getElementById("eduTrainee").value;
-  const trainer = document.getElementById("eduTrainer").value;
-
-  if (!trainee || !trainer || trainee === trainer) {
-    alert("教育される人と教育する人は別の人を選んでください。");
-    return;
-  }
-
-  sData.schedule[day][pos] = trainee;
-  sData.dailyEducation[`${day}_${pos}`] = trainer;
-
-  saveAppData();
-  renderEducationPanel();
-  renderBoard();
-}
-
-function setDailyTrainer(key, trainer) {
-  const sData = appData.shifts[currentShift];
-  if (trainer) {
-    sData.dailyEducation[key] = trainer;
-  } else {
-    delete sData.dailyEducation[key];
-  }
-  saveAppData();
-  renderBoard();
+function renderSkillArea() {
+  const data = getCurrentShiftData();
+  const area = document.getElementById("skillArea");
+  const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
+  area.innerHTML = "";
+  data.members.forEach(name => {
+    if (!data.skills[name]) data.skills[name] = {};
+    const row = document.createElement("div");
+    row.className = "list-item";
+    const span = document.createElement("span");
+    span.className = "item-name";
+    span.textContent = name;
+    const checks = document.createElement("div");
+    checks.className = "check-group";
+    positions.forEach(p => {
+      const label = document.createElement("label");
+      label.className = "check-box";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!data.skills[name][p];
+      cb.onchange = async () => {
+        data.skills[name][p] = cb.checked;
+        await saveAppData();
+      };
+      label.append(cb, " " + p);
+      checks.appendChild(label);
+    });
+    row.append(span, checks);
+    area.appendChild(row);
+  });
 }
 
 function renderBoard() {
-  const sData = appData.shifts[currentShift];
-  renderScheduleBoard(
-    sData.schedule,
-    sData,
-    currentShift,
-    sData.dailyEducation || {},
-    sData.savedHolidays || {}
-  );
+  const data = getCurrentShiftData();
+  const container = document.getElementById("scheduleArea");
+  renderScheduleBoard(container, data.schedule, data.members, data.holidays, currentShift, async (day, pos, newMember) => {
+    if (!data.schedule) return;
+    const oldMember = data.schedule[day][pos];
+    if (oldMember === newMember) return;
+    if (oldMember && data.earlyCounts[oldMember] > 0) data.earlyCounts[oldMember]--;
+    if (newMember) data.earlyCounts[newMember] = (data.earlyCounts[newMember] || 0) + 1;
+    data.schedule[day][pos] = newMember;
+    await saveAppData();
+  });
 }
+
+async function generateSchedule() {
+  const data = getCurrentShiftData();
+  if (data.members.length === 0) return alert("メンバーを追加してください");
+  const result = createShiftSchedule(data, currentShift);
+  data.schedule = result.schedule;
+  data.earlyCounts = result.updatedCounts;
+  renderBoard();
+  await saveAppData();
+}
+
+async function shareBoardAsImage() {
+  const data = getCurrentShiftData();
+  if (!data.schedule) return alert("先に「📝 早出表作成」を押してください");
+  const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
+  const sortedMembers = [...(data.members || [])].sort((a, b) => a.localeCompare(b, "ja"));
+  const absenceTags = [];
+  DAYS.forEach(day => {
+    sortedMembers.forEach(m => {
+      const abs = getAbsenceType(data.holidays?.[m]?.[day]);
+      if (abs === "nenkyu") absenceTags.push({ text: `${day}:${m}(年)`, type: "nenkyu" });
+      else if (abs === "tokkyu") absenceTags.push({ text: `${day}:${m}(特)`, type: "tokkyu" });
+      else if (abs === "kyouiku") absenceTags.push({ text: `${day}:${m}(教)`, type: "kyouiku" });
+    });
+  });
+
+  const W = 720;
+  const headerH = 74;
+  const rowH = 54;
+  const tableH = (positions.length + 1) * rowH;
+  const tagRows = absenceTags.length > 0 ? Math.ceil(absenceTags.length / 4) : 0;
+  const tagAreaH = tagRows > 0 ? (tagRows * 36 + 34) : 16;
+  const H = headerH + tableH + tagAreaH + 20;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#111114";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#e60012";
+  ctx.fillRect(24, 20, 48, 34);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("GR", 33, 44);
+  ctx.font = "bold 26px sans-serif";
+  ctx.fillText(`${currentShift}直 早出表`, 86, 46);
+
+  const startY = headerH;
+  const colW = new Array(80, 125, 125, 125, 125, 125);
+  const headers = ["配置", ...DAYS];
+  let cx = 12;
+  headers.forEach((h, i) => {
+    ctx.fillStyle = "#222228";
+    ctx.fillRect(cx, startY, colW[i] - 2, rowH - 2);
+    ctx.fillStyle = i === 0 ? "#aaa" : "#fff";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(h, cx + colW[i] / 2, startY + 34);
+    cx += colW[i];
+  });
+
+  positions.forEach((pos, rIdx) => {
+    const ry = startY + (rIdx + 1) * rowH;
+    let x = 12;
+    ctx.fillStyle = "#2a1215";
+    ctx.fillRect(x, ry, colW[0] - 2, rowH - 2);
+    ctx.fillStyle = "#ff4d5a";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(pos, x + colW[0] / 2, ry + 35);
+    x += colW[0];
+
+    DAYS.forEach((day, dIdx) => {
+      const name = data.schedule[day]?.[pos] || "-";
+      ctx.fillStyle = "#1c1c21";
+      ctx.fillRect(x, ry, colW[dIdx + 1] - 2, rowH - 2);
+      ctx.fillStyle = name === "-" ? "#666" : "#fff";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(name, x + colW[dIdx + 1] / 2, ry + 35);
+      x += colW[dIdx + 1];
+    });
+  });
+
+  if (absenceTags.length > 0) {
+    let ty = startY + tableH + 26;
+    ctx.textAlign = "left";
+    ctx.font = "bold 16px sans-serif";
+    let tx = 16;
+    absenceTags.forEach(tag => {
+      const tw = ctx.measureText(tag.text).width + 20;
+      if (tx + tw > W - 16) { tx = 16; ty += 36; }
+      ctx.fillStyle = tag.type === "nenkyu" ? "#3f0d12" : tag.type === "tokkyu" ? "#102a4c" : "#3b2608";
+      ctx.fillRect(tx, ty - 20, tw, 28);
+      ctx.fillStyle = tag.type === "nenkyu" ? "#ff6b76" : tag.type === "tokkyu" ? "#60a5fa" : "#fbbf24";
+      ctx.fillText(tag.text, tx + 10, ty);
+      tx += tw + 10;
+    });
+  }
+
+  canvas.toBlob(async blob => {
+    if (!blob) return;
+    const file = new File([blob], `${currentShift}choku_hayade.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `${currentShift}直 早出表、確認お願いします。` });
+      } catch (e) {}
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentShift}choku_hayade.png`;
+      a.click();
+    }
+  }, "image/png");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".shiftBtn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".shiftBtn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentShift = btn.dataset.shift;
+      refreshAllViews();
+    });
+  });
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.target);
+      const isHidden = target.classList.contains("hidden");
+      document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
+      if (isHidden) target.classList.remove("hidden");
+    });
+  });
+  document.querySelectorAll(".close-panel-btn").forEach(btn => {
+    btn.addEventListener("click", () => btn.closest(".panel").classList.add("hidden"));
+  });
+  document.getElementById("addMemberBtn").addEventListener("click", addMember);
+  document.getElementById("memberInput").addEventListener("keydown", e => { if (e.key === "Enter") addMember(); });
+  document.getElementById("createButton").addEventListener("click", generateSchedule);
+  document.getElementById("shareImgBtn").addEventListener("click", shareBoardAsImage);
+  loadAppData();
+});
 </script>
 </body>
 </html>
