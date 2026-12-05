@@ -899,33 +899,35 @@ function renderMemberList() {
 
 function renderSkillArea() {
   const container = document.getElementById("skillArea");
-  const sData = appData.shifts[currentShift];
-  const positions = POSITIONS_BY_SHIFT[currentShift];
+  const sData = getCurrentShiftData();
+  const positions = getCurrentPositions();
 
   if (sData.members.length === 0) {
-    container.innerHTML = `<p class="panel-note">先にメンバーを登録してください</p>`;
+    container.innerHTML = `<p class="panel-note">先にメンバーを追加してください</p>`;
     return;
   }
 
   container.innerHTML = sData.members.map(m => {
-    const checks = positions.map(pos => {
-      const checked = sData.skills[m]?.[pos] ? "checked" : "";
+    const badge = getRoleBadgeHTML(sData, m);
+    const checks = positions.map(p => {
+      const checked = sData.skills[m]?.[p] ? "checked" : "";
       return `
-        <label class="check-label">
-          <input type="checkbox" ${checked} onchange="toggleSkill('${m}', '${pos}', this.checked)">
-          ${pos}
+        <label class="skill-check">
+          <input type="checkbox" ${checked} onchange="toggleSkill('${m}', '${p}', this.checked)">
+          <span>${p}</span>
         </label>
       `;
     }).join("");
 
     return `
       <div class="list-item">
-        <span class="item-name">${m}</span>
-        <div class="check-group">${checks}</div>
+        <span class="name-with-role">${badge}<span class="item-name">${m}</span></span>
+        <div class="skill-checks">${checks}</div>
       </div>
     `;
   }).join("");
 }
+
 
 function toggleSkill(member, pos, isChecked) {
   const sData = appData.shifts[currentShift];
