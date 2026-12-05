@@ -938,7 +938,8 @@ function toggleSkill(member, pos, isChecked) {
 }
 function renderHolidayArea() {
   const container = document.getElementById("holidayArea");
-  const sData = getCurrentShiftData();
+    const sData = appData.shifts[currentShift];
+
 
   if (sData.members.length === 0) {
     container.innerHTML = `<p class="panel-note">先にメンバーを追加してください</p>`;
@@ -961,7 +962,8 @@ function renderHolidayArea() {
         label = "教";
         cls = "type-kyouiku";
       }
-      return `<button type="button" class="status-chip-btn ${cls}" onclick="cycleHolidayStatus('${m}', '${d}')">${label}</button>`;
+            return `<button type="button" class="status-chip-btn ${cls}" onclick="cycleAbsence('${m}', '${d}')">${label}</button>`;
+
     }).join("");
 
     return `
