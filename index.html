@@ -61,6 +61,20 @@
     .share-img-btn:active {
       opacity: 0.8;
     }
+      .role-select {
+      padding: 4px 5px;
+      border-radius: 5px;
+      border: 1px solid #444;
+      background: #1c1c21;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .role-kumicho { background: #423306; color: #facc15; border-color: #eab308; }
+    .role-tl { background: #102a4c; color: #60a5fa; border-color: #3b82f6; }
+    .role-ex { background: #172554; color: #93c5fd; border-color: #2563eb; }
+    .role-ippan { background: #27272a; color: #e4e4e7; border-color: #52525b; }
+
   </style>
 </head>
 <body>
@@ -100,6 +114,13 @@
       <button type="button" class="close-panel-btn">閉じる</button>
     </div>
     <div class="add-row">
+            <select id="memberRoleInput" class="edu-select" style="min-width:68px; max-width:74px; padding:10px 4px; flex:0 0 auto;">
+        <option value="一般" selected>一般</option>
+        <option value="組長">組長</option>
+        <option value="TL">TL</option>
+        <option value="EX">EX</option>
+      </select>
+
       <input id="memberInput" type="text" placeholder="新しいメンバー名">
       <button id="addMemberBtn" type="button">追加</button>
     </div>
@@ -154,6 +175,28 @@ const POSITIONS_BY_SHIFT = {
   "1": ["A", "B", "C", "D"],
   "2": ["A", "B", "C"]
 };
+const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
+const ROLE_CLASS_MAP = {
+  "組長": "role-kumicho",
+  "TL": "role-tl",
+  "EX": "role-ex",
+  "一般": "role-ippan"
+};
+
+function getMemberRole(sData, name) {
+  return sData?.roles?.[name] || "一般";
+}
+
+function sortMembersByRole(members, rolesMap = {}) {
+  return [...members].sort((a, b) => {
+    const idxA = ROLE_ORDER.indexOf(rolesMap[a] || "一般");
+    const idxB = ROLE_ORDER.indexOf(rolesMap[b] || "一般");
+    const orderA = idxA === -1 ? 99 : idxA;
+    const orderB = idxB === -1 ? 99 : idxB;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.localeCompare(b, "ja");
+  });
+}
 
 function getAbsenceType(val) {
   if (val === true || val === "nenkyu") return "nenkyu";
