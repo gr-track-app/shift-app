@@ -1109,6 +1109,20 @@ function renderEducationPanel() {
 
   container.innerHTML = html;
 }
+function updateEduTraineeOptions() {
+  const sData = appData.shifts[currentShift];
+  const posEl = document.getElementById("eduPos");
+  const traineeEl = document.getElementById("eduTrainee");
+  if (!posEl || !traineeEl) return;
+
+  const pos = posEl.value;
+  const assignableMembers = sData.members.filter(m => getMemberRole(sData, m) !== "組長");
+  const unlearnedMembers = assignableMembers.filter(m => !sData.skills?.[m]?.[pos]);
+
+  traineeEl.innerHTML = unlearnedMembers.length > 0
+    ? unlearnedMembers.map(m => `<option value="${m}">${m}</option>`).join("")
+    : `<option value="">未習得者なし</option>`;
+}
 
 function resolveTrainerConflict(sData, day, targetPos, trainee, trainer, prevPersonInTarget) {
   if (!trainer || !sData.schedule?.[day]) return;
