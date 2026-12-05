@@ -203,6 +203,11 @@ const ROLE_CLASS_MAP = {
 function getMemberRole(sData, name) {
   return sData?.roles?.[name] || "一般";
 }
+function getRoleBadgeHTML(sData, name) {
+  const role = getMemberRole(sData, name);
+  const cls = ROLE_CLASS_MAP[role] || "role-ippan";
+  return `<span class="role-badge ${cls}">${role}</span>`;
+}
 
 function sortMembersByRole(members, rolesMap = {}) {
   return [...members].sort((a, b) => {
