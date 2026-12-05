@@ -686,8 +686,10 @@ function renderEducationPanel() {
   const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
   area.innerHTML = "";
 
-  const form = document.createElement("div");
+    const form = document.createElement("div");
   form.className = "edu-card";
+  form.style.cssText = "display:flex; flex-direction:column; gap:8px;";
+
 
   const row1 = document.createElement("div");
   row1.style.cssText = "display:flex; gap:8px; margin-bottom:8px;";
