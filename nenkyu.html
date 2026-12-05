@@ -273,7 +273,16 @@ async function loadData() {
         }
       });
     });
-        allMembers = list.sort((a, b) => a.localeCompare(b, "ja"));
+           memberRolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
+    allMembers = list.sort((a, b) => {
+      const idxA = ROLE_ORDER.indexOf(memberRolesMap[a] || "一般");
+      const idxB = ROLE_ORDER.indexOf(memberRolesMap[b] || "一般");
+      const orderA = idxA === -1 ? 99 : idxA;
+      const orderB = idxB === -1 ? 99 : idxB;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.localeCompare(b, "ja");
+    });
+
 
 
     const nenkyuRes = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
