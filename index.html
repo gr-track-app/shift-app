@@ -563,9 +563,9 @@ async function loadAppData() {
   normalizeCurrentShiftData();
 }
 
-function normalizeCurrentShiftData() {
-  const sData = appData.shifts[currentShift];
-  const positions = POSITIONS_BY_SHIFT[currentShift];
+function normalizeShiftData(shiftKey) {
+  const sData = appData.shifts[shiftKey];
+  const positions = POSITIONS_BY_SHIFT[shiftKey];
 
   if (!Array.isArray(sData.members)) sData.members = [];
   sData.members.sort((a, b) => a.localeCompare(b, "ja"));
@@ -587,6 +587,12 @@ function normalizeCurrentShiftData() {
     });
   });
 }
+
+function normalizeCurrentShiftData() {
+  normalizeShiftData("1");
+  normalizeShiftData("2");
+}
+
 
 async function saveAppData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
