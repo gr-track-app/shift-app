@@ -152,55 +152,73 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .member-name {
       font-size: 16px;
       font-weight: 800;
     }
-    .remain-badge {
-      background: #1e1e24;
+    .role-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
       border: 1px solid #444;
-      padding: 4px 10px;
-      border-radius: 20px;
+      line-height: 1.2;
+      vertical-align: middle;
+    }
+    .role-kumicho { background: #423306; color: #facc15; border-color: #eab308; }
+    .role-tl { background: #102a4c; color: #60a5fa; border-color: #3b82f6; }
+    .role-ex { background: #172554; color: #93c5fd; border-color: #2563eb; }
+    .role-ippan { background: #27272a; color: #e4e4e7; border-color: #52525b; }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1b1b22;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+    .stat-row:last-child {
+      margin-bottom: 0;
+    }
+    .stat-label {
       font-size: 13px;
-      font-weight: bold;
+      color: #ccc;
     }
-    .remain-badge.low {
-      border-color: #e60012;
-      color: #ff6b76;
+    .stat-val {
+      font-size: 15px;
+      font-weight: 800;
     }
-    .stats-row {
+    .stat-val.low {
+      color: #ff5252;
+    }
+    .ctrl-btns {
       display: flex;
-      gap: 12px;
-      font-size: 12px;
-      color: #aaa;
-      margin-bottom: 10px;
+      gap: 4px;
+      align-items: center;
     }
-    .btn-row {
-      display: flex;
-      gap: 6px;
-    }
-    .act-btn {
-      flex: 1;
-      padding: 8px 4px;
-      border-radius: 7px;
-      border: 1px solid #3a3a42;
-      background: #202026;
+    .adj-btn {
+      background: #25252d;
       color: #fff;
+      border: 1px solid #3a3a45;
+      border-radius: 6px;
+      padding: 5px 8px;
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
     }
-    .act-btn.minus {
-      border-color: #7f1d1d;
-      background: #2b1215;
-      color: #fca5a5;
+    .adj-btn.minus {
+      color: #ff7b85;
+      border-color: #662228;
+      background: #2b1316;
     }
-    .act-btn.plus {
-      border-color: #14532d;
-      background: #102a1c;
-      color: #86efac;
+    .adj-btn.plus {
+      color: #6ee7b7;
+      border-color: #1f5c43;
+      background: #102a1f;
     }
     .history-item {
       display: flex;
@@ -228,35 +246,35 @@
     <div class="header-top">
       <div class="title-area">
         <span class="gr-badge">GR</span>
-        <h1>年休管理</h1>
+        <h1>年休・カット0管理</h1>
       </div>
       <a href="index.html" class="back-btn">← 早出表へ戻る</a>
     </div>
     <div class="sync-row">
       <span>※1直・2直のメンバーと自動連動</span>
-      <span id="syncStatus">☁️ 読込中...</span>
+      <span id="syncStatus">☁️ 同期中...</span>
     </div>
     <div class="menu-row">
       <button type="button" class="nav-btn" data-target="panel-init">⚙️ 初期日数設定</button>
-      <button type="button" class="nav-btn" data-target="panel-history">📜 取得履歴</button>
+      <button type="button" class="nav-btn" data-target="panel-history">📜 操作履歴</button>
     </div>
   </header>
 
   <section id="panel-init" class="panel hidden">
     <div class="panel-header">
       <h2>⚙️ 初期付与日数の設定</h2>
-      <button type="button" class="close-btn" onclick="closePanels()">閉じる</button>
+      <button type="button" class="close-btn" id="closeInitBtn">閉じる</button>
     </div>
-    <p class="note">各メンバーの年度当初の持ち日数（例: 20 や 10.5）を入力してください。入力すると自動保存されます。</p>
+    <p class="note">メンバーごとの年間付与日数を設定すると、現在の年休残数も自動で調整されます（カット0は年間3日で自動管理）。</p>
     <div id="initList"></div>
   </section>
 
   <section id="panel-history" class="panel hidden">
     <div class="panel-header">
-      <h2>📜 年休取得・調整履歴</h2>
-      <button type="button" class="close-btn" onclick="closePanels()">閉じる</button>
+      <h2>📜 増減・自動消費の履歴</h2>
+      <button type="button" class="close-btn" id="closeHistoryBtn">閉じる</button>
     </div>
-    <p class="note">間違えて押した場合は「取消」を押すと日数が元に戻ります。</p>
+    <p class="note">早出表作成時の自動引き落としや、手動調整の履歴です。</p>
     <div id="historyList"></div>
   </section>
 
@@ -265,12 +283,28 @@
 
 <script>
 const DB_BASE_URL = atob("aHR0cHM6Ly9nci10cmFjay1hcHAtZGVmYXVsdC1ydGRiLmZpcmViYXNlaW8uY29t");
+const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
+const ROLE_CLASS_MAP = {
+  "組長": "role-kumicho",
+  "TL": "role-tl",
+  "EX": "role-ex",
+  "一般": "role-ippan"
+};
 
 let allMembers = [];
+let memberRolesMap = {};
 let nenkyuData = {
   initialDays: {},
+  remainDays: {},
+  cutZeroRemain: {},
   logs: []
 };
+
+function getRoleBadgeHTML(name) {
+  const role = memberRolesMap[name] || "一般";
+  const cls = ROLE_CLASS_MAP[role] || "role-ippan";
+  return `<span class="role-badge ${cls}">${role}</span>`;
+}
 
 function setSyncStatus(text, isError = false) {
   const el = document.getElementById("syncStatus");
@@ -291,6 +325,9 @@ function setupUI() {
       }
     });
   });
+
+  document.getElementById("closeInitBtn").addEventListener("click", closePanels);
+  document.getElementById("closeHistoryBtn").addEventListener("click", closePanels);
 }
 
 function closePanels() {
@@ -309,9 +346,8 @@ async function loadData() {
     const shiftJson = shiftRes.ok ? await shiftRes.json() : null;
     const nenkyuJson = nenkyuRes.ok ? await nenkyuRes.json() : null;
 
-    const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
     const sourceShift = shiftJson?.shifts || {};
-    const rolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
+    memberRolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
 
     const list = [];
     const seen = new Set();
@@ -325,26 +361,48 @@ async function loadData() {
     });
 
     allMembers = list.sort((a, b) => {
-      const idxA = ROLE_ORDER.indexOf(rolesMap[a] || "一般");
-      const idxB = ROLE_ORDER.indexOf(rolesMap[b] || "一般");
+      const idxA = ROLE_ORDER.indexOf(memberRolesMap[a] || "一般");
+      const idxB = ROLE_ORDER.indexOf(memberRolesMap[b] || "一般");
       const orderA = idxA === -1 ? 99 : idxA;
       const orderB = idxB === -1 ? 99 : idxB;
       if (orderA !== orderB) return orderA - orderB;
       return a.localeCompare(b, "ja");
     });
+
     if (nenkyuJson) {
       nenkyuData.initialDays = nenkyuJson.initialDays || {};
+      nenkyuData.remainDays = nenkyuJson.remainDays || {};
+      nenkyuData.cutZeroRemain = nenkyuJson.cutZeroRemain || {};
       nenkyuData.logs = Array.isArray(nenkyuJson.logs) ? nenkyuJson.logs : [];
     }
 
-    setSyncStatus("☁️ 同期完了");
+    let needSave = false;
+    allMembers.forEach(name => {
+      if (nenkyuData.initialDays[name] === undefined) {
+        nenkyuData.initialDays[name] = 20;
+        needSave = true;
+      }
+      if (nenkyuData.remainDays[name] === undefined) {
+        nenkyuData.remainDays[name] = nenkyuData.initialDays[name];
+        needSave = true;
+      }
+      if (nenkyuData.cutZeroRemain[name] === undefined) {
+        nenkyuData.cutZeroRemain[name] = 3;
+        needSave = true;
+      }
+    });
+
+    if (needSave) {
+      await saveNenkyuData();
+    } else {
+      setSyncStatus("☁️ 同期完了");
+    }
   } catch (e) {
     console.error(e);
     setSyncStatus("⚠️ 読込エラー", true);
   }
   renderAll();
 }
-
 async function saveNenkyuData() {
   setSyncStatus("☁️ 保存中...");
   try {
@@ -353,7 +411,7 @@ async function saveNenkyuData() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(nenkyuData)
     });
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    if (!res.ok) throw new Error("保存失敗");
     setSyncStatus("☁️ 保存完了");
   } catch (e) {
     console.error(e);
@@ -361,61 +419,62 @@ async function saveNenkyuData() {
   }
 }
 
-function getMemberSummary(name) {
-  const init = Number(nenkyuData.initialDays[name] ?? 20);
-  let used = 0;
-  let added = 0;
-
-  nenkyuData.logs.forEach(log => {
-    if (log.name === name) {
-      const diff = Number(log.diff || 0);
-      if (diff < 0) used += Math.abs(diff);
-      else added += diff;
-    }
-  });
-
-  const remain = Math.round((init + added - used) * 10) / 10;
-  return { init, used, added, remain };
+function addLog(name, text) {
+  const now = new Date();
+  const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  nenkyuData.logs.unshift({ date: dateStr, name, text });
+  if (nenkyuData.logs.length > 50) nenkyuData.logs.length = 50;
 }
 
 function updateInitialDays(name, val) {
   const num = parseFloat(val);
-  nenkyuData.initialDays[name] = isNaN(num) ? 0 : num;
-  saveNenkyuData();
-  renderCards();
-}
-
-function addNenkyuLog(name, diff, label) {
-  const now = new Date();
-  const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
-  nenkyuData.logs.unshift({
-    id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-    name,
-    diff,
-    label,
-    date: dateStr
-  });
+  if (isNaN(num) || num < 0) return;
+  const oldInit = Number(nenkyuData.initialDays[name] ?? 20);
+  const diff = num - oldInit;
+  nenkyuData.initialDays[name] = num;
+  nenkyuData.remainDays[name] = Math.max(0, Number(nenkyuData.remainDays[name] ?? num) + diff);
+  addLog(name, `初期付与日数を ${oldInit}日 → ${num}日 に変更`);
   saveNenkyuData();
   renderAll();
 }
 
-function deleteLog(id) {
-  nenkyuData.logs = nenkyuData.logs.filter(l => l.id !== id);
+function adjustDays(name, type, delta) {
+  if (type === "nenkyu") {
+    const cur = Number(nenkyuData.remainDays[name] ?? 0);
+    const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
+    nenkyuData.remainDays[name] = next;
+    addLog(name, `年休残数 ${delta > 0 ? "+" : ""}${delta}日 (残 ${next}日)`);
+  } else {
+    const cur = Number(nenkyuData.cutZeroRemain[name] ?? 0);
+    const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
+    nenkyuData.cutZeroRemain[name] = next;
+    addLog(name, `カット0残数 ${delta > 0 ? "+" : ""}${delta}日 (残 ${next}日)`);
+  }
   saveNenkyuData();
   renderAll();
+}
+
+function deleteLog(index) {
+  nenkyuData.logs.splice(index, 1);
+  saveNenkyuData();
+  renderHistory();
 }
 
 function renderInitList() {
   const el = document.getElementById("initList");
   if (allMembers.length === 0) {
-    el.innerHTML = `<p class="note">メンバーが登録されていません</p>`;
+    el.innerHTML = `<p class="note">早出表側でメンバーを登録してください</p>`;
     return;
   }
   el.innerHTML = allMembers.map(name => {
     const val = nenkyuData.initialDays[name] ?? 20;
+    const badge = getRoleBadgeHTML(name);
     return `
       <div class="list-item">
-        <span>${name}</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          ${badge}
+          <span>${name}</span>
+        </div>
         <div>
           <input type="number" step="0.5" class="init-input" value="${val}" onchange="updateInitialDays('${name}', this.value)"> 日
         </div>
@@ -427,28 +486,48 @@ function renderInitList() {
 function renderCards() {
   const el = document.getElementById("memberCards");
   if (allMembers.length === 0) {
-    el.innerHTML = `<div class="panel"><p class="note">早出表側でメンバーを登録すると自動でここに表示されます。</p></div>`;
+    el.innerHTML = `<div class="panel"><p class="note">メンバーが登録されていません。早出表側でメンバーを追加してください。</p></div>`;
     return;
   }
 
   el.innerHTML = allMembers.map(name => {
-    const { init, used, remain } = getMemberSummary(name);
-    const lowCls = remain <= 5 ? "low" : "";
+    const init = nenkyuData.initialDays[name] ?? 20;
+    const rem = nenkyuData.remainDays[name] ?? init;
+    const cut = nenkyuData.cutZeroRemain[name] ?? 3;
+    const badge = getRoleBadgeHTML(name);
+
     return `
       <div class="member-card">
         <div class="card-top">
-          <span class="member-name">${name}</span>
-          <span class="remain-badge ${lowCls}">残 ${remain} 日</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${badge}
+            <span class="member-name">${name}</span>
+          </div>
+          <span style="font-size:11px; color:#888;">年間付与: ${init}日</span>
         </div>
-        <div class="stats-row">
-          <span>初期: ${init}日</span>
-          <span>取得済: ${used}日</span>
+
+        <div class="stat-row">
+          <div>
+            <div class="stat-label">年休残数</div>
+            <div class="stat-val ${rem <= 3 ? "low" : ""}">${rem} <span style="font-size:12px;">日</span></div>
+          </div>
+          <div class="ctrl-btns">
+            <button type="button" class="adj-btn minus" onclick="adjustDays('${name}', 'nenkyu', -1)">-1</button>
+            <button type="button" class="adj-btn minus" onclick="adjustDays('${name}', 'nenkyu', -0.5)">-0.5</button>
+            <button type="button" class="adj-btn plus" onclick="adjustDays('${name}', 'nenkyu', 0.5)">+0.5</button>
+            <button type="button" class="adj-btn plus" onclick="adjustDays('${name}', 'nenkyu', 1)">+1</button>
+          </div>
         </div>
-        <div class="btn-row">
-          <button type="button" class="act-btn minus" onclick="addNenkyuLog('${name}', -1, '1日取得')">-1日</button>
-          <button type="button" class="act-btn minus" onclick="addNenkyuLog('${name}', -0.5, '半日取得')">-0.5日</button>
-          <button type="button" class="act-btn plus" onclick="addNenkyuLog('${name}', 1, '1日付与')">+1日</button>
-          <button type="button" class="act-btn plus" onclick="addNenkyuLog('${name}', 0.5, '半日付与')">+0.5日</button>
+
+        <div class="stat-row">
+          <div>
+            <div class="stat-label">カット0残数</div>
+            <div class="stat-val ${cut <= 0 ? "low" : ""}">${cut} <span style="font-size:12px;">日</span></div>
+          </div>
+          <div class="ctrl-btns">
+            <button type="button" class="adj-btn minus" onclick="adjustDays('${name}', 'cut', -1)">-1</button>
+            <button type="button" class="adj-btn plus" onclick="adjustDays('${name}', 'cut', 1)">+1</button>
+          </div>
         </div>
       </div>
     `;
@@ -457,19 +536,16 @@ function renderCards() {
 
 function renderHistory() {
   const el = document.getElementById("historyList");
-  if (nenkyuData.logs.length === 0) {
-    el.innerHTML = `<p class="note">まだ履歴はありません</p>`;
+  if (!nenkyuData.logs || nenkyuData.logs.length === 0) {
+    el.innerHTML = `<p class="note">履歴はまだありません</p>`;
     return;
   }
-  el.innerHTML = nenkyuData.logs.slice(0, 50).map(log => {
-    const sign = log.diff > 0 ? `+${log.diff}` : `${log.diff}`;
-    return `
-      <div class="history-item">
-        <span><b>${log.date}</b> ${log.name}（${log.label}: ${sign}日）</span>
-        <button type="button" class="del-log-btn" onclick="deleteLog('${log.id}')">取消</button>
-      </div>
-    `;
-  }).join("");
+  el.innerHTML = nenkyuData.logs.map((log, idx) => `
+    <div class="history-item">
+      <span><b style="color:#aaa;">[${log.date}]</b> <b>${log.name}</b>：${log.text}</span>
+      <button type="button" class="del-log-btn" onclick="deleteLog(${idx})">削除</button>
+    </div>
+  `).join("");
 }
 
 function renderAll() {
@@ -478,8 +554,10 @@ function renderAll() {
   renderHistory();
 }
 
-setupUI();
-loadData();
+window.addEventListener("DOMContentLoaded", () => {
+  setupUI();
+  loadData();
+});
 </script>
 </body>
 </html>
