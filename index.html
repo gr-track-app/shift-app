@@ -997,6 +997,44 @@ function renderEducationPanel() {
   container.innerHTML = html;
 }
 
+function resolveTrainerConflict(sData, day, targetPos, trainee, trainer, prevPersonInTarget) {
+  if (!trainer || !sData.schedule?.[day]) return;
+  const positions = POSITIONS_BY_SHIFT[currentShift];
+
+  for (const otherPos of positions) {
+    if (otherPos === targetPos) continue;
+    if (sData.schedule[day][otherPos] === trainer) {
+      let replacement = "";
+
+      // 1. 元々targetPosにいた人がいて、かつ今回の教育対象(trainee)でも他の担当でもなければスワップ（交代）
+      const assignedNow = Object.values(sData.schedule[day]);
+      if (
+        prevPersonInTarget &&
+        prevPersonInTarget !== trainee &&
+        prevPersonInTarget !== trainer &&
+        !assignedNow.includes(prevPersonInTarget)
+      ) {
+        replacement = prevPersonInTarget;
+      } else {
+        // 2. スワップ相手がいない場合は、その日未配置＆不在でないメンバーからスキル持ち・回数少なめを優先選出
+        const candidates = sData.members.filter(m => {
+          if (m === trainee || m === trainer) return false;
+          if (assignedNow.includes(m)) return false;
+          if (getAbsenceType(sData.savedHolidays?.[m]?.[day])) return false;
+          return Boolean(sData.skills?.[m]?.[otherPos]);
+        });
+        candidates.sort((a, b) => (sData.count?.[a] || 0) - (sData.count?.[b] || 0));
+        replacement = candidates[0] || "";
+      }
+
+      sData.schedule[day][otherPos] = replacement;
+      if (!isUnlearnedForPosition(replacement, otherPos, sData)) {
+        delete sData.dailyEducation[`${day}_${otherPos}`];
+      }
+    }
+  }
+}
+
 function applyManualEducation() {
   const sData = appData.shifts[currentShift];
   const day = document.getElementById("eduDay").value;
@@ -1009,8 +1047,11 @@ function applyManualEducation() {
     return;
   }
 
+  const prevPerson = sData.schedule[day][pos] || "";
   sData.schedule[day][pos] = trainee;
   sData.dailyEducation[`${day}_${pos}`] = trainer;
+
+  resolveTrainerConflict(sData, day, pos, trainee, trainer, prevPerson);
 
   saveAppData();
   renderEducationPanel();
@@ -1021,12 +1062,17 @@ function setDailyTrainer(key, trainer) {
   const sData = appData.shifts[currentShift];
   if (trainer) {
     sData.dailyEducation[key] = trainer;
+    const [day, pos] = key.split("_");
+    const trainee = sData.schedule?.[day]?.[pos] || "";
+    resolveTrainerConflict(sData, day, pos, trainee, trainer, "");
   } else {
     delete sData.dailyEducation[key];
   }
   saveAppData();
+  renderEducationPanel();
   renderBoard();
 }
+
 
 function renderBoard() {
   const sData = appData.shifts[currentShift];
