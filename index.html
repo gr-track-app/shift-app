@@ -899,8 +899,8 @@ function renderMemberList() {
 
 function renderSkillArea() {
   const container = document.getElementById("skillArea");
-  const sData = getCurrentShiftData();
-  const positions = getCurrentPositions();
+  const sData = appData.shifts[currentShift];
+  const positions = POSITIONS_BY_SHIFT[currentShift];
 
   if (sData.members.length === 0) {
     container.innerHTML = `<p class="panel-note">先にメンバーを追加してください</p>`;
