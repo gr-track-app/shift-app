@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <title>GR TRACK MANAGER</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=14">
   <style>
     .status-chip-btn {
       min-width: 34px;
@@ -406,7 +406,6 @@ function normalizeSingleShift(shiftKey) {
   if (!data.earlyCounts || typeof data.earlyCounts !== "object") data.earlyCounts = {};
 }
 
-// 1直・2直のメンバーリストを自動統合・同期（スキルと早出回数は直ごとに独立維持）
 function normalizeCurrentShiftData() {
   normalizeSingleShift("1");
   normalizeSingleShift("2");
@@ -560,13 +559,13 @@ function renderMemberList() {
   list.innerHTML = "";
   data.members.forEach(name => {
     const row = document.createElement("div");
-    row.className = "member-row";
+    row.className = "list-item";
     const span = document.createElement("span");
-    span.className = "member-name";
+    span.className = "item-name";
     span.textContent = name;
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "delete-btn";
+    delBtn.className = "del-btn";
     delBtn.textContent = "削除";
     delBtn.onclick = () => deleteMember(name);
     row.appendChild(span);
@@ -640,7 +639,6 @@ async function deleteMember(name) {
   renderAll();
   await saveCloudData(true);
 }
-
 function renderHolidayArea() {
   const data = getCurrentShiftData();
   const area = document.getElementById("holidayArea");
@@ -648,12 +646,12 @@ function renderHolidayArea() {
   data.members.forEach(name => {
     if (!data.holidays[name]) data.holidays[name] = {};
     const row = document.createElement("div");
-    row.className = "member-row";
+    row.className = "list-item";
     const label = document.createElement("span");
-    label.className = "member-name";
+    label.className = "item-name";
     label.textContent = name;
     const daysBox = document.createElement("div");
-    daysBox.className = "member-actions";
+    daysBox.className = "check-group";
     DAYS.forEach(d => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -687,11 +685,14 @@ function renderEducationPanel() {
   const area = document.getElementById("educationList");
   const positions = POSITIONS_BY_SHIFT[currentShift] || ["A", "B", "C", "D"];
   area.innerHTML = "";
+
   const form = document.createElement("div");
-  form.className = "edu-grid";
+  form.className = "edu-card";
+
   const row1 = document.createElement("div");
-  row1.className = "edu-row";
+  row1.style.cssText = "display:flex; gap:8px; margin-bottom:8px;";
   const daySel = document.createElement("select");
+  daySel.className = "edu-select";
   DAYS.forEach(d => {
     const o = document.createElement("option");
     o.value = d;
@@ -699,6 +700,7 @@ function renderEducationPanel() {
     daySel.appendChild(o);
   });
   const posSel = document.createElement("select");
+  posSel.className = "edu-select";
   positions.forEach(p => {
     const o = document.createElement("option");
     o.value = p;
@@ -708,8 +710,9 @@ function renderEducationPanel() {
   row1.append(daySel, posSel);
 
   const row2 = document.createElement("div");
-  row2.className = "edu-row";
+  row2.style.cssText = "display:flex; gap:8px; align-items:center; margin-bottom:10px;";
   const memSel = document.createElement("select");
+  memSel.className = "edu-select";
   data.members.forEach(m => {
     const o = document.createElement("option");
     o.value = m;
@@ -717,6 +720,7 @@ function renderEducationPanel() {
     memSel.appendChild(o);
   });
   const trainerSel = document.createElement("select");
+  trainerSel.className = "edu-select";
   data.members.forEach(m => {
     const o = document.createElement("option");
     o.value = m;
@@ -724,15 +728,14 @@ function renderEducationPanel() {
     trainerSel.appendChild(o);
   });
   const labelSpan = document.createElement("span");
-  labelSpan.style.fontSize = "12px";
-  labelSpan.style.color = "#aaa";
-  labelSpan.style.whiteSpace = "nowrap";
+  labelSpan.style.cssText = "font-size:12px; color:#aaa; white-space:nowrap;";
   labelSpan.textContent = "に教育する人→";
   row2.append(memSel, labelSpan, trainerSel);
 
   const applyBtn = document.createElement("button");
   applyBtn.type = "button";
   applyBtn.className = "primary-btn";
+  applyBtn.style.width = "100%";
   applyBtn.textContent = "この日の教育を反映";
   applyBtn.onclick = async () => {
     if (!memSel.value || !trainerSel.value) return;
@@ -746,15 +749,17 @@ function renderEducationPanel() {
     renderBoard();
     await saveCloudData();
   };
+
   form.append(row1, row2, applyBtn);
   area.appendChild(form);
+
   (data.education || []).forEach((item, idx) => {
     const row = document.createElement("div");
-    row.className = "member-row";
-    row.innerHTML = `<span class="member-name">${item.day}曜 ${item.pos}：<b>${item.member}</b> (指導:${item.trainer || "-"})</span>`;
+    row.className = "list-item";
+    row.innerHTML = `<span class="item-name">${item.day}曜 ${item.pos}：<b>${item.member}</b> (指導:${item.trainer || "-"})</span>`;
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "delete-btn";
+    delBtn.className = "del-btn";
     delBtn.textContent = "削除";
     delBtn.onclick = async () => {
       data.education.splice(idx, 1);
@@ -765,7 +770,6 @@ function renderEducationPanel() {
     area.appendChild(row);
   });
 }
-
 function renderSkillArea() {
   const data = getCurrentShiftData();
   const area = document.getElementById("skillArea");
@@ -774,15 +778,15 @@ function renderSkillArea() {
   data.members.forEach(name => {
     if (!data.skills[name]) data.skills[name] = {};
     const row = document.createElement("div");
-    row.className = "member-row";
+    row.className = "list-item";
     const span = document.createElement("span");
-    span.className = "member-name";
+    span.className = "item-name";
     span.textContent = name;
     const checks = document.createElement("div");
-    checks.className = "member-actions";
+    checks.className = "check-group";
     positions.forEach(p => {
       const label = document.createElement("label");
-      label.className = "skill-check-label";
+      label.className = "check-box";
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = !!data.skills[name][p];
@@ -861,8 +865,7 @@ async function shareBoardAsImage() {
   ctx.fillText(`${currentShift}直 早出表`, 86, 46);
 
   const startY = headerH;
-    const colW = new Array(80, 125, 125, 125, 125, 125);
-
+  const colW = new Array(80, 125, 125, 125, 125, 125);
   const headers = ["配置", ...DAYS];
   let cx = 12;
   headers.forEach((h, i) => {
