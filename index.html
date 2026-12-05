@@ -610,7 +610,7 @@ function normalizeShiftData(shiftKey) {
   const positions = POSITIONS_BY_SHIFT[shiftKey];
 
   if (!Array.isArray(sData.members)) sData.members = [];
-  sData.members.sort((a, b) => a.localeCompare(b, "ja"));
+  if (!sData.roles) sData.roles = {};
   if (!sData.skills) sData.skills = {};
   if (!sData.holidays) sData.holidays = {};
   if (!sData.savedHolidays) sData.savedHolidays = {};
@@ -620,6 +620,7 @@ function normalizeShiftData(shiftKey) {
   if (sData.cycleCount === undefined) sData.cycleCount = 0;
 
   sData.members.forEach(m => {
+    if (!sData.roles[m]) sData.roles[m] = "一般";
     if (!sData.skills[m]) sData.skills[m] = {};
     if (!sData.holidays[m]) sData.holidays[m] = {};
     if (sData.count[m] === undefined) sData.count[m] = 0;
@@ -628,7 +629,11 @@ function normalizeShiftData(shiftKey) {
       if (sData.posCount[m][p] === undefined) sData.posCount[m][p] = 0;
     });
   });
+
+  sData.members = sortMembersByRole(sData.members, sData.roles);
 }
+
+
 
 function normalizeCurrentShiftData() {
   normalizeShiftData("1");
