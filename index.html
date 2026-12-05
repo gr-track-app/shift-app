@@ -938,37 +938,41 @@ function toggleSkill(member, pos, isChecked) {
 }
 function renderHolidayArea() {
   const container = document.getElementById("holidayArea");
-  const sData = appData.shifts[currentShift];
+  const sData = getCurrentShiftData();
 
   if (sData.members.length === 0) {
-    container.innerHTML = `<p class="panel-note">先にメンバーを登録してください</p>`;
+    container.innerHTML = `<p class="panel-note">先にメンバーを追加してください</p>`;
     return;
   }
 
   container.innerHTML = sData.members.map(m => {
-    const buttons = DAYS.map(day => {
-      const type = getAbsenceType(sData.holidays[m]?.[day]);
-      let label = day;
+    const badge = getRoleBadgeHTML(sData, m);
+    const btns = DAYS.map(d => {
+      const type = getAbsenceType(sData.holidays[m]?.[d]);
+      let label = d;
       let cls = "";
-      if (type === "nenkyu") { label = "年"; cls = "type-nenkyu"; }
-      else if (type === "tokkyu") { label = "特"; cls = "type-tokkyu"; }
-      else if (type === "kyouiku") { label = "教"; cls = "type-kyouiku"; }
-
-      return `
-        <button type="button" class="status-chip-btn ${cls}" onclick="cycleAbsence('${m}', '${day}')">
-          ${label}
-        </button>
-      `;
+      if (type === "nenkyu") {
+        label = "年";
+        cls = "type-nenkyu";
+      } else if (type === "tokkyu") {
+        label = "特";
+        cls = "type-tokkyu";
+      } else if (type === "kyouiku") {
+        label = "教";
+        cls = "type-kyouiku";
+      }
+      return `<button type="button" class="status-chip-btn ${cls}" onclick="cycleHolidayStatus('${m}', '${d}')">${label}</button>`;
     }).join("");
 
     return `
       <div class="list-item">
-        <span class="item-name">${m}</span>
-        <div class="check-group">${buttons}</div>
+        <span class="name-with-role">${badge}<span class="item-name">${m}</span></span>
+        <div class="day-chips">${btns}</div>
       </div>
     `;
   }).join("");
 }
+
 
 function cycleAbsence(member, day) {
   const sData = appData.shifts[currentShift];
