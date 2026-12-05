@@ -1047,27 +1047,32 @@ function renderEducationPanel() {
     return;
   }
 
-  const positions = POSITIONS_BY_SHIFT[currentShift];
+    const positions = POSITIONS_BY_SHIFT[currentShift];
   let dayOpts = DAYS.map(d => `<option value="${d}">${d}曜</option>`).join("");
   let posOpts = positions.map(p => `<option value="${p}">${p}</option>`).join("");
   const assignableMembers = sData.members.filter(m => getMemberRole(sData, m) !== "組長");
-let memberOpts = assignableMembers.map(m => `<option value="${m}">${m}</option>`).join("");
-
+  const initialPos = positions[0];
+  const unlearnedMembers = assignableMembers.filter(m => !sData.skills?.[m]?.[initialPos]);
+  let traineeOpts = unlearnedMembers.length > 0
+    ? unlearnedMembers.map(m => `<option value="${m}">${m}</option>`).join("")
+    : `<option value="">未習得者なし</option>`;
+  let trainerOpts = assignableMembers.map(m => `<option value="${m}">${m}</option>`).join("");
 
   let html = `
     <div class="edu-card" style="flex-direction: column; align-items: stretch; gap: 8px;">
       <div style="display:flex; gap:6px;">
         <select id="eduDay" class="edu-select" style="min-width:0; flex:1;">${dayOpts}</select>
-        <select id="eduPos" class="edu-select" style="min-width:0; flex:1;">${posOpts}</select>
+        <select id="eduPos" class="edu-select" style="min-width:0; flex:1;" onchange="updateEduTraineeOptions()">${posOpts}</select>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <select id="eduTrainee" class="edu-select" style="min-width:0; flex:1;">${memberOpts}</select>
+        <select id="eduTrainee" class="edu-select" style="min-width:0; flex:1;">${traineeOpts}</select>
         <span style="font-size:12px; color:#aaa;">に教育する人→</span>
-        <select id="eduTrainer" class="edu-select" style="min-width:0; flex:1;">${memberOpts}</select>
+        <select id="eduTrainer" class="edu-select" style="min-width:0; flex:1;">${trainerOpts}</select>
       </div>
       <button type="button" class="primary-btn" style="padding:8px; font-size:14px;" onclick="applyManualEducation()">この日の教育を反映</button>
     </div>
   `;
+
 
   const entries = [];
   for (const day of DAYS) {
