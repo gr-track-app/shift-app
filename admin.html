@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>GR 管理者 年休履歴</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    }
+    /* 連続タップがダブルタップ拡大にならないようにする */
+    button, select, input, label, a {
+      touch-action: manipulation;
+    }
+    body {
+      background: #09090b;
+      color: #ffffff;
+      padding: 12px;
+      padding-bottom: 40px;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    .hidden { display: none !important; }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #e60012;
+      padding-bottom: 8px;
+      gap: 6px;
+    }
+    .title-left { display: flex; align-items: center; gap: 6px; }
+    .gr-badge {
+      background: #e60012;
+      color: #fff;
+      font-weight: 900;
+      font-style: italic;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    h1 { font-size: 17px; font-weight: 900; white-space: nowrap; }
+    .top-btns { display: flex; gap: 6px; align-items: center; }
+    .nav-pill {
+      background: #222226;
+      color: #fff;
+      text-decoration: none;
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: bold;
+      border: 1px solid #444;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    /* パスワード画面 */
+    .lock-box {
+      max-width: 320px;
+      margin: 60px auto 0;
+      background: #16161a;
+      border: 1px solid #2c2c32;
+      border-radius: 12px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .lock-title { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .lock-note { font-size: 11px; color: #aaa; margin-bottom: 14px; line-height: 1.5; }
+    .pass-input {
+      width: 100%;
+      background: #09090b;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+    }
+    .unlock-btn {
+      width: 100%;
+      padding: 11px;
+      background: #e60012;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lock-error { color: #ff6b76; font-size: 12px; font-weight: bold; margin-top: 10px; min-height: 16px; }
+
+    .note { font-size: 11px; color: #aaa; line-height: 1.5; margin-bottom: 10px; }
+    .sync-tag { font-size: 11px; color: #aaa; white-space: nowrap; }
+
+    /* 手入力フォーム */
+    .add-panel {
+      background: #16161a;
+      border: 1px solid #2c2c32;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .add-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; }
+    .add-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .add-select, .add-date {
+      background: #09090b;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 6px;
+      padding: 8px 6px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .add-btn {
+      background: #e60012;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* 履歴表 */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #2c2c32;
+      border-radius: 10px;
+      background: #16161a;
+    }
+    table { border-collapse: collapse; min-width: 100%; }
+    th, td {
+      border-bottom: 1px solid #26262c;
+      border-right: 1px solid #26262c;
+      padding: 7px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+      text-align: center;
+      vertical-align: middle;
+    }
+    th { background: #1c1c21; color: #aaa; font-size: 11px; }
+    td.member-cell, th.member-cell {
+      position: sticky;
+      left: 0;
+      background: #16161a;
+      text-align: left;
+      font-weight: 800;
+      font-size: 13px;
+      z-index: 1;
+    }
+    th.member-cell { background: #1c1c21; }
+    td.total-cell { font-weight: 900; color: #fbbf24; }
+    .entry-date { font-weight: bold; }
+    .entry-days { color: #ff6b76; font-weight: 800; }
+    .entry-days.cancel { color: #60a5fa; }
+    .entry-del {
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 2px 4px;
+      vertical-align: top;
+    }
+    .role-badge {
+      display: inline-block;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      border: 1px solid #444;
+      line-height: 1.2;
+      white-space: nowrap;
+      margin-right: 5px;
+    }
+    .role-kumicho { background: #423306; color: #facc15; border-color: #eab308; }
+    .role-tl { background: #102a4c; color: #60a5fa; border-color: #3b82f6; }
+    .role-ex { background: #172554; color: #93c5fd; border-color: #2563eb; }
+    .role-ippan { background: #27272a; color: #e4e4e7; border-color: #52525b; }
+    .empty-note { padding: 16px; font-size: 12px; color: #aaa; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- パスワード画面 -->
+  <div id="lockScreen" class="lock-box">
+    <div class="lock-title">🔒 管理者ページ</div>
+    <p class="lock-note">年休履歴は管理者だけが見るページです。<br>パスワードを入力してください。</p>
+    <input id="passInput" class="pass-input" type="password" inputmode="numeric" autocomplete="off" placeholder="パスワード">
+    <button type="button" id="unlockBtn" class="unlock-btn">開く</button>
+    <div id="lockError" class="lock-error"></div>
+  </div>
+
+  <!-- 管理者画面 -->
+  <div id="adminScreen" class="hidden">
+    <div class="title-row">
+      <div class="title-left">
+        <span class="gr-badge">GR</span>
+        <h1>年休履歴（管理者）</h1>
+      </div>
+      <div class="top-btns">
+        <span id="syncTag" class="sync-tag">☁️ 読込中...</span>
+        <button type="button" id="lockBtn" class="nav-pill">🔒 ロック</button>
+        <a href="index.html" class="nav-pill">← 早出表</a>
+      </div>
+    </div>
+
+    <p class="note">
+      早出表作成で年休が減った分（来週の月〜金）と、年休管理ページの±0.5手動調整が自動で記録されます。
+      過去分や日付の修正は、下の手入力で足したり、セル右上の×で消したりできます。
+    </p>
+
+    <section class="add-panel">
+      <div class="add-title">✏️ 履歴を手入力で追加（過去分の移行用）</div>
+      <div class="add-row">
+        <select id="addMember" class="add-select"></select>
+        <input id="addDate" class="add-date" type="date">
+        <select id="addDays" class="add-select">
+          <option value="1">1日</option>
+          <option value="0.5">0.5日</option>
+        </select>
+        <button type="button" id="addBtn" class="add-btn">追加</button>
+      </div>
+    </section>
+
+    <div class="table-wrap">
+      <div id="historyTableArea"><div class="empty-note">読込中...</div></div>
+    </div>
+  </div>
+
+</div>
+<script>
+const DB_BASE_URL = "https://" + "gr-track-app-default-rtdb.firebaseio.com";
+// パスワードそのものではなく、SHA-256ハッシュだけを置く
+const PASS_HASH = "888df25ae35772424a560c7152a1de794440e0ea5cfee62828333a456a506e05";
+const UNLOCK_KEY = "gr_admin_unlocked_v1";
+const ROLE_ORDER = ["組長", "TL", "EX", "一般"];
+const ROLE_CLASS_MAP = {
+  "組長": "role-kumicho",
+  "TL": "role-tl",
+  "EX": "role-ex",
+  "一般": "role-ippan"
+};
+const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+
+let allMembers = [];
+let memberRolesMap = {};
+let historyEntries = []; // {id, name, date, days, source, createdAt}
+
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function tryUnlock() {
+  const input = document.getElementById("passInput");
+  const errorEl = document.getElementById("lockError");
+  try {
+    const hash = await sha256Hex(input.value.trim());
+    if (hash === PASS_HASH) {
+      sessionStorage.setItem(UNLOCK_KEY, "1");
+      input.value = "";
+      errorEl.textContent = "";
+      showAdminScreen();
+    } else {
+      errorEl.textContent = "パスワードが違います";
+      input.select();
+    }
+  } catch (e) {
+    console.error("パスワード確認エラー:", e);
+    errorEl.textContent = "この環境では確認できませんでした";
+  }
+}
+
+function showAdminScreen() {
+  document.getElementById("lockScreen").classList.add("hidden");
+  document.getElementById("adminScreen").classList.remove("hidden");
+  loadAdminData();
+}
+
+function lockScreen() {
+  sessionStorage.removeItem(UNLOCK_KEY);
+  document.getElementById("adminScreen").classList.add("hidden");
+  document.getElementById("lockScreen").classList.remove("hidden");
+}
+
+function setSyncTag(text) {
+  const el = document.getElementById("syncTag");
+  if (el) el.textContent = text;
+}
+
+async function loadAdminData() {
+  setSyncTag("☁️ 読込中...");
+  try {
+    const shiftRes = await fetch(`${DB_BASE_URL}/shiftData.json?t=${Date.now()}`);
+    const cloudShift = await shiftRes.json();
+    const sourceShift = cloudShift?.shifts || {};
+
+    const list = [];
+    const seen = new Set();
+    ["1", "2"].forEach(shiftKey => {
+      (sourceShift[shiftKey]?.members || []).forEach(name => {
+        if (!seen.has(name)) { seen.add(name); list.push(name); }
+      });
+    });
+    memberRolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
+    allMembers = list;
+
+    const histRes = await fetch(`${DB_BASE_URL}/nenkyuHistoryData.json?t=${Date.now()}`);
+    const cloudHist = await histRes.json();
+    historyEntries = cloudHist
+      ? Object.entries(cloudHist).map(([id, e]) => ({ id, ...e }))
+      : [];
+
+    setSyncTag("☁️ 同期完了");
+  } catch (e) {
+    console.error("管理者データ読込エラー:", e);
+    setSyncTag("⚠️ 読込失敗");
+  }
+  renderAddMemberOptions();
+  renderHistoryTable();
+}
+
+function sortedMembers() {
+  const names = [...allMembers];
+  historyEntries.forEach(e => {
+    if (e.name && !names.includes(e.name)) names.push(e.name);
+  });
+  return names.sort((a, b) => {
+    const idxA = ROLE_ORDER.indexOf(memberRolesMap[a] || "一般");
+    const idxB = ROLE_ORDER.indexOf(memberRolesMap[b] || "一般");
+    const orderA = idxA === -1 ? 99 : idxA;
+    const orderB = idxB === -1 ? 99 : idxB;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.localeCompare(b, "ja");
+  });
+}
+
+function formatEntryDate(isoDate) {
+  const parts = String(isoDate || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return escapeHTML(isoDate || "");
+  const [y, m, d] = parts;
+  const weekday = WEEKDAY_LABELS[new Date(y, m - 1, d).getDay()];
+  return `${m}/${d}(${weekday})`;
+}
+
+function renderHistoryTable() {
+  const area = document.getElementById("historyTableArea");
+  const members = sortedMembers();
+  if (members.length === 0) {
+    area.innerHTML = `<div class="empty-note">メンバーが登録されていません</div>`;
+    return;
+  }
+
+  const byMember = {};
+  members.forEach(name => { byMember[name] = []; });
+  historyEntries.forEach(e => {
+    if (byMember[e.name]) byMember[e.name].push(e);
+  });
+  members.forEach(name => {
+    byMember[name].sort((a, b) =>
+      String(a.date).localeCompare(String(b.date)) || (a.createdAt || 0) - (b.createdAt || 0)
+    );
+  });
+
+  const maxCount = Math.max(0, ...members.map(name => byMember[name].length));
+
+  let html = "<table><thead><tr>";
+  html += `<th class="member-cell">メンバー</th><th>合計</th>`;
+  for (let i = 0; i < maxCount; i++) html += `<th>${i + 1}回目</th>`;
+  html += "</tr></thead><tbody>";
+
+  members.forEach(name => {
+    const role = memberRolesMap[name] || "一般";
+    const roleCls = ROLE_CLASS_MAP[role] || "role-ippan";
+    const entries = byMember[name];
+    const total = Math.round(entries.reduce((sum, e) => sum + (Number(e.days) || 0), 0) * 10) / 10;
+
+    html += "<tr>";
+    html += `<td class="member-cell"><span class="role-badge ${roleCls}">${escapeHTML(role)}</span>${escapeHTML(name)}</td>`;
+    html += `<td class="total-cell">${total}日</td>`;
+    for (let i = 0; i < maxCount; i++) {
+      const e = entries[i];
+      if (!e) { html += "<td></td>"; continue; }
+      const days = Number(e.days) || 0;
+      const daysCls = days < 0 ? "entry-days cancel" : "entry-days";
+      const daysLabel = days < 0 ? `${days}日（取消）` : `${days}日`;
+      html += `<td><span class="entry-date">${formatEntryDate(e.date)}</span><br>` +
+        `<span class="${daysCls}">${daysLabel}</span>` +
+        `<button type="button" class="entry-del" data-del-id="${escapeHTML(e.id)}" title="この履歴を消す">×</button></td>`;
+    }
+    html += "</tr>";
+  });
+
+  html += "</tbody></table>";
+  if (maxCount === 0) {
+    html += `<div class="empty-note">まだ履歴がありません。次の早出表作成から自動で記録されます。</div>`;
+  }
+  area.innerHTML = html;
+}
+
+function renderAddMemberOptions() {
+  const select = document.getElementById("addMember");
+  select.innerHTML = sortedMembers()
+    .map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`)
+    .join("");
+  const dateInput = document.getElementById("addDate");
+  if (!dateInput.value) {
+    const now = new Date();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    dateInput.value = `${now.getFullYear()}-${m}-${d}`;
+  }
+}
+
+async function addHistoryEntry() {
+  const name = document.getElementById("addMember").value;
+  const date = document.getElementById("addDate").value;
+  const days = parseFloat(document.getElementById("addDays").value);
+  if (!name || !date || !days) {
+    alert("メンバー・日付・日数を選んでください。");
+    return;
+  }
+  setSyncTag("☁️ 保存中...");
+  try {
+    const res = await fetch(`${DB_BASE_URL}/nenkyuHistoryData.json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, date, days, source: "手入力", createdAt: Date.now() })
+    });
+    if (!res.ok) throw new Error("履歴の保存に失敗");
+    const result = await res.json();
+    historyEntries.push({ id: result.name, name, date, days, source: "手入力", createdAt: Date.now() });
+    setSyncTag("☁️ 同期完了");
+    renderHistoryTable();
+  } catch (e) {
+    console.error("履歴追加エラー:", e);
+    setSyncTag("⚠️ 保存失敗");
+    alert("追加に失敗しました。通信を確認してください。");
+  }
+}
+
+async function deleteHistoryEntry(id) {
+  const entry = historyEntries.find(e => e.id === id);
+  if (!entry) return;
+  const ok = confirm(`${entry.name} の ${formatEntryDate(entry.date)}・${entry.days}日 の履歴を消しますか？\n※年休の残り日数は変わりません。`);
+  if (!ok) return;
+  setSyncTag("☁️ 保存中...");
+  try {
+    const res = await fetch(`${DB_BASE_URL}/nenkyuHistoryData/${id}.json`, { method: "DELETE" });
+    if (!res.ok) throw new Error("履歴の削除に失敗");
+    historyEntries = historyEntries.filter(e => e.id !== id);
+    setSyncTag("☁️ 同期完了");
+    renderHistoryTable();
+  } catch (e) {
+    console.error("履歴削除エラー:", e);
+    setSyncTag("⚠️ 保存失敗");
+    alert("削除に失敗しました。通信を確認してください。");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("unlockBtn").addEventListener("click", tryUnlock);
+  document.getElementById("passInput").addEventListener("keypress", e => {
+    if (e.key === "Enter") tryUnlock();
+  });
+  document.getElementById("lockBtn").addEventListener("click", lockScreen);
+  document.getElementById("addBtn").addEventListener("click", addHistoryEntry);
+  document.getElementById("historyTableArea").addEventListener("click", e => {
+    const btn = e.target.closest("[data-del-id]");
+    if (btn) deleteHistoryEntry(btn.dataset.delId);
+  });
+
+  if (sessionStorage.getItem(UNLOCK_KEY) === "1") {
+    showAdminScreen();
+  }
+});
+</script>
+</body>
+</html>
