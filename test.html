@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <link rel="stylesheet" href="style.css?v=22">
   <style>
+    /* 連続タップがダブルタップ拡大にならないようにする */
+    button, select, input, label {
+      touch-action: manipulation;
+    }
+    .status-chip-btn {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     .status-chip-btn {
       min-width: 34px;
       height: 28px;
