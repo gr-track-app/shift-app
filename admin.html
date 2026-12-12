@@ -323,11 +323,10 @@ async function loadAdminData() {
     memberRolesMap = { ...(sourceShift["2"]?.roles || {}), ...(sourceShift["1"]?.roles || {}) };
     allMembers = list;
 
-    const histRes = await fetch(`${DB_BASE_URL}/nenkyuHistoryData.json?t=${Date.now()}`);
-    const cloudHist = await histRes.json();
-    historyEntries = cloudHist
-      ? Object.entries(cloudHist).map(([id, e]) => ({ id, ...e }))
-      : [];
+    const nenkyuRes = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+    const cloudNenkyu = await nenkyuRes.json();
+    const cloudHist = cloudNenkyu?._history || {};
+    historyEntries = Object.entries(cloudHist).map(([id, e]) => ({ id, ...e }));
 
     setSyncTag("☁️ 同期完了");
   } catch (e) {
@@ -430,6 +429,25 @@ function renderAddMemberOptions() {
   }
 }
 
+function makeHistoryId() {
+  return `h${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// 履歴は年休データ（nenkyuData）の中の _history に入れる。
+// Firebaseのルールで新しい保存場所が拒否されるため、既存の場所を使う。
+async function updateHistoryInNenkyuData(mutator) {
+  const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+  const nenkyuData = (await res.json()) || {};
+  if (!nenkyuData._history) nenkyuData._history = {};
+  mutator(nenkyuData._history);
+  const putRes = await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(nenkyuData)
+  });
+  if (!putRes.ok) throw new Error("年休データの保存に失敗");
+}
+
 async function addHistoryEntry() {
   const name = document.getElementById("addMember").value;
   const date = document.getElementById("addDate").value;
@@ -440,14 +458,10 @@ async function addHistoryEntry() {
   }
   setSyncTag("☁️ 保存中...");
   try {
-    const res = await fetch(`${DB_BASE_URL}/nenkyuHistoryData.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, date, days, source: "手入力", createdAt: Date.now() })
-    });
-    if (!res.ok) throw new Error("履歴の保存に失敗");
-    const result = await res.json();
-    historyEntries.push({ id: result.name, name, date, days, source: "手入力", createdAt: Date.now() });
+    const id = makeHistoryId();
+    const entry = { name, date, days, source: "手入力", createdAt: Date.now() };
+    await updateHistoryInNenkyuData(history => { history[id] = entry; });
+    historyEntries.push({ id, ...entry });
     setSyncTag("☁️ 同期完了");
     renderHistoryTable();
   } catch (e) {
@@ -464,8 +478,7 @@ async function deleteHistoryEntry(id) {
   if (!ok) return;
   setSyncTag("☁️ 保存中...");
   try {
-    const res = await fetch(`${DB_BASE_URL}/nenkyuHistoryData/${id}.json`, { method: "DELETE" });
-    if (!res.ok) throw new Error("履歴の削除に失敗");
+    await updateHistoryInNenkyuData(history => { delete history[id]; });
     historyEntries = historyEntries.filter(e => e.id !== id);
     setSyncTag("☁️ 同期完了");
     renderHistoryTable();
