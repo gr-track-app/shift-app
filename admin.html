@@ -286,7 +286,6 @@ async function tryUnlock() {
   try {
     const hash = await sha256Hex(input.value.trim());
     if (hash === PASS_HASH) {
-      sessionStorage.setItem(UNLOCK_KEY, "1");
       input.value = "";
       errorEl.textContent = "";
       showAdminScreen();
@@ -512,9 +511,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btn) deleteHistoryEntry(btn.dataset.delId);
   });
 
-  if (sessionStorage.getItem(UNLOCK_KEY) === "1") {
-    showAdminScreen();
-  }
+  // 毎回パスワードを聞く（開き直したら必ずロック画面）
+  sessionStorage.removeItem(UNLOCK_KEY);
+});
+
+window.addEventListener("pageshow", e => {
+  if (e.persisted) lockScreen();
 });
 </script>
 </body>
