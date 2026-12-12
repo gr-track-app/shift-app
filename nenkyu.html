@@ -215,7 +215,6 @@
       <h1>年休管理</h1>
     </div>
     <div class="top-btns">
-      <a href="admin.html" class="nav-pill" title="管理者">🔒</a>
       <button type="button" id="toggleSetupBtn" class="nav-pill" onclick="toggleSetupPanel()">⚙️ 日数設定</button>
       <a href="index.html" class="nav-pill">← 早出表</a>
     </div>
@@ -473,32 +472,27 @@ function changeBoth(name, delta) {
   const stat = getMemberStat(name);
   stat.remain = Math.max(0, Math.round((stat.remain + delta) * 10) / 10);
   stat.cutZeroLeft = Math.max(0, Math.round((stat.cutZeroLeft + delta) * 10) / 10);
+  addManualHistoryEntry(name, delta);
   renderList();
   saveData();
-  recordManualHistory(name, delta);
 }
 
 // ±0.5の手動調整も管理者ページの履歴に残す（−0.5＝0.5日取得、＋0.5＝取消）
-async function recordManualHistory(name, delta) {
+// 履歴は年休データの中の _history に入れて、残数と一緒に保存する
+function addManualHistoryEntry(name, delta) {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
-  try {
-    await fetch(`${DB_BASE_URL}/nenkyuHistoryData.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        date: `${y}-${m}-${d}`,
-        days: -delta,
-        source: "手動調整",
-        createdAt: Date.now()
-      })
-    });
-  } catch (e) {
-    console.error("年休履歴の記録エラー:", e);
-  }
+  if (!nenkyuData._history) nenkyuData._history = {};
+  const id = `h${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  nenkyuData._history[id] = {
+    name,
+    date: `${y}-${m}-${d}`,
+    days: -delta,
+    source: "手動調整",
+    createdAt: Date.now()
+  };
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
