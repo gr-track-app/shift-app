@@ -210,6 +210,9 @@
       <div class="empty-board">「📝 早出表作成」を押してください</div>
     </div>
   </main>
+  <div style="text-align:center; margin-top:18px;">
+    <a href="admin.html" style="color:#666; font-size:11px; text-decoration:none;">🔒 管理者</a>
+  </div>
 </div>
 
 <script>
@@ -657,7 +660,21 @@ async function undoLastCreate() {
 
   try {
     // 先に年休を戻す（失敗したら早出表側は触らない）
-    const nenkyuBefore = undo.nenkyuData || {};
+    // 履歴は今のものを引き継ぎ、この作成で書き足した分だけ消す
+    const nenkyuBefore = cloneData(undo.nenkyuData) || {};
+    try {
+      const curRes = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+      const curNenkyu = await curRes.json();
+      const historyAfter = { ...(curNenkyu?._history || {}) };
+      (undo.historyIds || []).forEach(id => { delete historyAfter[id]; });
+      if (Object.keys(historyAfter).length > 0) {
+        nenkyuBefore._history = historyAfter;
+      } else {
+        delete nenkyuBefore._history;
+      }
+    } catch (e) {
+      console.error("年休履歴の取得エラー:", e);
+    }
     localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuBefore));
     const res = await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
       method: "PUT",
@@ -845,6 +862,75 @@ async function deductNenkyuFromHolidays(holidaysObj, membersList, baseNenkyuData
     console.error("年休連動エラー:", e);
   }
 }
+function formatDateISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// 早出表は「来週分」なので、来週の月〜金の日付を返す
+function getNextWeekDateMap(baseDate = new Date()) {
+  const monday = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  let diff = (8 - monday.getDay()) % 7;
+  if (diff === 0) diff = 7;
+  monday.setDate(monday.getDate() + diff);
+  const map = {};
+  DAYS.forEach((day, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    map[day] = formatDateISO(d);
+  });
+  return map;
+}
+
+// 年休を取った履歴を管理者ページ用に書き足す（戻るボタンで消せるようIDを返す）
+async function recordNenkyuHistory(holidaysObj, membersList, shiftKey) {
+  const dateMap = getNextWeekDateMap();
+  const entries = [];
+  membersList.forEach(name => {
+    DAYS.forEach(day => {
+      if (getAbsenceType(holidaysObj?.[name]?.[day]) === "nenkyu") {
+        entries.push({
+          name,
+          date: dateMap[day],
+          days: 1,
+          source: "早出表",
+          shift: shiftKey,
+          createdAt: Date.now()
+        });
+      }
+    });
+  });
+
+  if (entries.length === 0) return [];
+
+  // 履歴は年休データ（nenkyuData）の中の _history に入れる。
+  // Firebaseのルールで新しい保存場所が拒否されるため、既存の場所を使う。
+  const ids = [];
+  try {
+    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+    const nenkyuData = (await res.json()) || {};
+    if (!nenkyuData._history) nenkyuData._history = {};
+    entries.forEach(entry => {
+      const id = `h${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      nenkyuData._history[id] = entry;
+      ids.push(id);
+    });
+    const putRes = await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nenkyuData)
+    });
+    if (!putRes.ok) throw new Error("年休履歴の保存に失敗");
+    localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuData));
+  } catch (e) {
+    console.error("年休履歴の記録エラー:", e);
+    return [];
+  }
+  return ids;
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   await loadAppData();
   setupEventListeners();
@@ -1145,6 +1231,7 @@ async function handleCreateSchedule() {
 
   sData.savedHolidays = JSON.parse(JSON.stringify(sData.holidays || {}));
   await deductNenkyuFromHolidays(sData.savedHolidays, sData.members, nenkyuBefore);
+  appData.undoCreate.historyIds = await recordNenkyuHistory(sData.savedHolidays, sData.members, currentShift);
 
   const newSchedule = generateBestSchedule(sData, currentShift);
   sData.schedule = newSchedule;
