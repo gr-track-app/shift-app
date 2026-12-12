@@ -338,6 +338,25 @@ async function loadAdminData() {
     const cloudHist = cloudNenkyu?._history || {};
     historyEntries = Object.entries(cloudHist).map(([id, e]) => ({ id, ...e }));
 
+    // 年が変わったら、前年以前の日付の履歴を自動で消す。
+    // 翌年1月分のように未来の日付で記録された分は残る。
+    const thisYear = new Date().getFullYear();
+    const oldEntries = historyEntries.filter(e => {
+      const y = parseInt(String(e.date || "").slice(0, 4), 10);
+      return !isNaN(y) && y < thisYear;
+    });
+    if (oldEntries.length > 0) {
+      try {
+        await updateHistoryInNenkyuData(history => {
+          oldEntries.forEach(e => { delete history[e.id]; });
+        });
+        const oldIds = new Set(oldEntries.map(e => e.id));
+        historyEntries = historyEntries.filter(e => !oldIds.has(e.id));
+      } catch (e) {
+        console.error("前年履歴の削除エラー:", e);
+      }
+    }
+
     setSyncTag("☁️ 同期完了");
   } catch (e) {
     console.error("管理者データ読込エラー:", e);
