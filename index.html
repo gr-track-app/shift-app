@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <link rel="stylesheet" href="style.css?v=22">
   <style>
+    /* 連続タップがダブルタップ拡大にならないようにする */
+    button, select, input, label {
+      touch-action: manipulation;
+    }
+    .status-chip-btn {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     .status-chip-btn {
       min-width: 34px;
       height: 28px;
@@ -60,6 +69,23 @@
     }
     .share-img-btn:active {
       opacity: 0.8;
+    }
+    .undo-btn {
+      background: #222226;
+      color: #fbbf24;
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .undo-btn:active {
+      opacity: 0.8;
+    }
+    .undo-btn:disabled {
+      opacity: 0.6;
     }
       .role-select {
       padding: 4px 5px;
@@ -175,6 +201,7 @@
     <div class="board-header">
       <span id="boardTitle">1直 早出表</span>
       <div style="display:flex; align-items:center; gap:6px;">
+        <button type="button" id="undoCreateBtn" class="undo-btn" style="display:none;">↩ 戻る</button>
         <button type="button" id="shareImgBtn" class="share-img-btn">📸 画像共有</button>
         <span id="syncStatus" class="board-sub">☁️ 同期中...</span>
       </div>
@@ -564,7 +591,8 @@ let appData = {
   shifts: {
     "1": createEmptyShiftData(),
     "2": createEmptyShiftData()
-  }
+  },
+  undoCreate: null
 };
 
 function createEmptyShiftData() {
@@ -586,6 +614,94 @@ function setSyncStatus(text) {
   if (el) el.textContent = text;
 }
 
+function cloneData(value) {
+  if (value === null || value === undefined) return value;
+  return JSON.parse(JSON.stringify(value));
+}
+
+// 年休データの「今の状態」をそのまま控えておく（戻るボタン用）
+async function fetchNenkyuDataSnapshot() {
+  try {
+    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+    const cloudN = await res.json();
+    if (cloudN) return cloneData(cloudN);
+  } catch (e) {
+    console.error("年休データ読込エラー:", e);
+  }
+  const raw = localStorage.getItem(NENKYU_STORAGE_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+function updateUndoButton() {
+  const btn = document.getElementById("undoCreateBtn");
+  if (!btn) return;
+  const undo = appData.undoCreate;
+  btn.style.display = undo ? "" : "none";
+  if (undo) btn.title = `${undo.shift}直の早出表作成前に戻る`;
+}
+
+// 直近の「早出表作成」を取り消して、年休も作成前に戻す（1回だけ有効）
+async function undoLastCreate() {
+  const undo = appData.undoCreate;
+  if (!undo || !undo.shiftState || !appData.shifts[undo.shift]) return;
+
+  const ok = confirm(
+    `${undo.shift}直の早出表作成前の状態に戻しますか？\n` +
+    `年休の残りも作成前に戻ります。\n` +
+    `※作成後に手直しした早出表の内容も戻ります。`
+  );
+  if (!ok) return;
+
+  const btn = document.getElementById("undoCreateBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "戻し中..."; }
+
+  try {
+    // 先に年休を戻す（失敗したら早出表側は触らない）
+    const nenkyuBefore = undo.nenkyuData || {};
+    localStorage.setItem(NENKYU_STORAGE_KEY, JSON.stringify(nenkyuBefore));
+    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nenkyuBefore)
+    });
+    if (!res.ok) throw new Error("年休データの復元に失敗");
+
+    // 早出表まわりだけを作成前に戻す（メンバー・役割・スキルは今のまま）
+    const sData = appData.shifts[undo.shift];
+    const st = undo.shiftState;
+    sData.schedule = cloneData(st.schedule) || null;
+    sData.holidays = cloneData(st.holidays) || {};
+    sData.savedHolidays = cloneData(st.savedHolidays) || {};
+    sData.count = cloneData(st.count) || {};
+    sData.posCount = cloneData(st.posCount) || {};
+    sData.cycleCount = st.cycleCount || 0;
+    sData.dailyEducation = cloneData(st.dailyEducation) || {};
+    appData.undoCreate = null;
+
+    // 戻した直の画面に切り替える
+    currentShift = undo.shift;
+    document.querySelectorAll(".shiftBtn").forEach(b => {
+      b.classList.toggle("active", b.dataset.shift === currentShift);
+    });
+
+    normalizeCurrentShiftData();
+    const saved = await saveAppData();
+    closeAllPanels();
+    refreshAllViews();
+    if (saved) {
+      alert("早出表作成前の状態に戻しました。");
+    } else {
+      alert("この端末では戻しましたが、クラウド保存に失敗しました。通信を確認してください。");
+    }
+  } catch (e) {
+    console.error("戻す処理エラー:", e);
+    alert("戻すのに失敗しました。通信を確認してもう一度押してください。");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "↩ 戻る"; }
+    updateUndoButton();
+  }
+}
+
 async function loadAppData() {
   setSyncStatus("☁️ 読込中...");
   try {
@@ -597,6 +713,7 @@ async function loadAppData() {
           appData.shifts[s] = { ...createEmptyShiftData(), ...cloudData.shifts[s] };
         }
       });
+      appData.undoCreate = cloudData.undoCreate || null;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
       setSyncStatus("☁️ 同期完了");
     } else {
@@ -607,6 +724,7 @@ async function loadAppData() {
         ["1", "2"].forEach(s => {
           if (src[s]) appData.shifts[s] = { ...createEmptyShiftData(), ...src[s] };
         });
+        appData.undoCreate = parsed.undoCreate || null;
         await saveAppData();
       } else {
         setSyncStatus("☁️ 同期完了");
@@ -621,6 +739,7 @@ async function loadAppData() {
       ["1", "2"].forEach(s => {
         if (src[s]) appData.shifts[s] = { ...createEmptyShiftData(), ...src[s] };
       });
+      appData.undoCreate = parsed.undoCreate || null;
     }
     setSyncStatus("⚠️ オフライン");
   }
@@ -667,28 +786,35 @@ async function saveAppData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
   setSyncStatus("☁️ 保存中...");
   try {
-    await fetch(`${DB_BASE_URL}/shiftData.json`, {
+    const res = await fetch(`${DB_BASE_URL}/shiftData.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(appData)
     });
+    if (!res.ok) throw new Error("クラウド保存に失敗");
     setSyncStatus("☁️ 同期完了");
+    return true;
   } catch (e) {
     console.error("クラウド保存エラー:", e);
     setSyncStatus("⚠️ 保存失敗");
+    return false;
   }
 }
 
-async function deductNenkyuFromHolidays(holidaysObj, membersList) {
+async function deductNenkyuFromHolidays(holidaysObj, membersList, baseNenkyuData) {
   try {
     let nenkyuData = {};
-    const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
-    const cloudN = await res.json();
-    if (cloudN) {
-      nenkyuData = cloudN;
+    if (baseNenkyuData !== undefined) {
+      nenkyuData = cloneData(baseNenkyuData) || {};
     } else {
-      const raw = localStorage.getItem(NENKYU_STORAGE_KEY);
-      if (raw) nenkyuData = JSON.parse(raw);
+      const res = await fetch(`${DB_BASE_URL}/nenkyuData.json?t=${Date.now()}`);
+      const cloudN = await res.json();
+      if (cloudN) {
+        nenkyuData = cloudN;
+      } else {
+        const raw = localStorage.getItem(NENKYU_STORAGE_KEY);
+        if (raw) nenkyuData = JSON.parse(raw);
+      }
     }
 
     let hasChanges = false;
@@ -766,6 +892,7 @@ function setupEventListeners() {
 
   document.getElementById("createButton").addEventListener("click", handleCreateSchedule);
   document.getElementById("shareImgBtn").addEventListener("click", shareScheduleAsImage);
+  document.getElementById("undoCreateBtn").addEventListener("click", undoLastCreate);
 
   document.getElementById("scheduleArea").addEventListener("change", e => {
     if (e.target.classList.contains("board-select")) {
@@ -796,6 +923,7 @@ function closeAllPanels() {
 
 function refreshAllViews() {
   document.getElementById("boardTitle").textContent = `${currentShift}直 早出表`;
+  updateUndoButton();
   renderMemberList();
   renderSkillArea();
   renderHolidayArea();
@@ -998,8 +1126,25 @@ async function handleCreateSchedule() {
     return;
   }
 
+  // 間違えたときに「↩ 戻る」で戻せるよう、作成前の状態を控えておく
+  const nenkyuBefore = await fetchNenkyuDataSnapshot();
+  appData.undoCreate = {
+    shift: currentShift,
+    createdAt: Date.now(),
+    shiftState: {
+      schedule: cloneData(sData.schedule),
+      holidays: cloneData(sData.holidays),
+      savedHolidays: cloneData(sData.savedHolidays),
+      count: cloneData(sData.count),
+      posCount: cloneData(sData.posCount),
+      cycleCount: sData.cycleCount || 0,
+      dailyEducation: cloneData(sData.dailyEducation)
+    },
+    nenkyuData: cloneData(nenkyuBefore)
+  };
+
   sData.savedHolidays = JSON.parse(JSON.stringify(sData.holidays || {}));
-  await deductNenkyuFromHolidays(sData.savedHolidays, sData.members);
+  await deductNenkyuFromHolidays(sData.savedHolidays, sData.members, nenkyuBefore);
 
   const newSchedule = generateBestSchedule(sData, currentShift);
   sData.schedule = newSchedule;
@@ -1036,6 +1181,7 @@ async function handleCreateSchedule() {
   closeAllPanels();
   renderHolidayArea();
   renderBoard();
+  updateUndoButton();
 }
 
 function renderEducationPanel() {
