@@ -11,6 +11,15 @@
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
     }
+    /* 連続タップがダブルタップ拡大にならないようにする */
+    button, select, input, label, a {
+      touch-action: manipulation;
+    }
+    .cnt-btn {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       background: #09090b;
       color: #ffffff;
@@ -98,7 +107,7 @@
       border: 1px solid #555;
       border-radius: 5px;
       padding: 5px 4px;
-      font-size: 14px;
+      font-size: 16px;
       font-weight: bold;
       text-align: center;
     }
