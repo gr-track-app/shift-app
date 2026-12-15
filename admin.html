@@ -408,6 +408,21 @@ function renderHistoryTable() {
     );
   });
 
+  // 同じ人の同じ日付の履歴は1つのセルに合体する（±0.5を2回押したら1日として表示）
+  members.forEach(name => {
+    const merged = [];
+    byMember[name].forEach(e => {
+      const last = merged[merged.length - 1];
+      if (last && last.date === e.date) {
+        last.days = Math.round((last.days + (Number(e.days) || 0)) * 10) / 10;
+        last.ids.push(e.id);
+      } else {
+        merged.push({ ...e, days: Number(e.days) || 0, ids: [e.id] });
+      }
+    });
+    byMember[name] = merged.filter(e => e.days !== 0);
+  });
+
   const maxCount = Math.max(0, ...members.map(name => byMember[name].length));
 
   let html = "<table><thead><tr>";
@@ -432,7 +447,7 @@ function renderHistoryTable() {
       const daysLabel = days < 0 ? `${days}日（取消）` : `${days}日`;
       html += `<td><span class="entry-date">${formatEntryDate(e.date)}</span><br>` +
         `<span class="${daysCls}">${daysLabel}</span>` +
-        `<button type="button" class="entry-del" data-del-id="${escapeHTML(e.id)}" title="この履歴を消す">×</button></td>`;
+        `<button type="button" class="entry-del" data-del-id="${escapeHTML((e.ids || [e.id]).join(","))}" title="この履歴を消す">×</button></td>`;
     }
     html += "</tr>";
   });
@@ -500,15 +515,18 @@ async function addHistoryEntry() {
   }
 }
 
-async function deleteHistoryEntry(id) {
-  const entry = historyEntries.find(e => e.id === id);
-  if (!entry) return;
-  const ok = confirm(`${entry.name} の ${formatEntryDate(entry.date)}・${entry.days}日 の履歴を消しますか？\n※年休の残り日数は変わりません。`);
+async function deleteHistoryEntry(idsCsv) {
+  const ids = String(idsCsv).split(",").filter(Boolean);
+  const targets = historyEntries.filter(e => ids.includes(e.id));
+  if (targets.length === 0) return;
+  const entry = targets[0];
+  const totalDays = Math.round(targets.reduce((sum, e) => sum + (Number(e.days) || 0), 0) * 10) / 10;
+  const ok = confirm(`${entry.name} の ${formatEntryDate(entry.date)}・${totalDays}日 の履歴を消しますか？\n※年休の残り日数は変わりません。`);
   if (!ok) return;
   setSyncTag("☁️ 保存中...");
   try {
-    await updateHistoryInNenkyuData(history => { delete history[id]; });
-    historyEntries = historyEntries.filter(e => e.id !== id);
+    await updateHistoryInNenkyuData(history => { ids.forEach(id => { delete history[id]; }); });
+    historyEntries = historyEntries.filter(e => !ids.includes(e.id));
     setSyncTag("☁️ 同期完了");
     renderHistoryTable();
   } catch (e) {
